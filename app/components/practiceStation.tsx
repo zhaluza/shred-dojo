@@ -9,6 +9,17 @@ import {
 } from "react";
 import { useTimer, type TimerController } from "./Timer";
 import { addSession } from "./practiceLog.utils";
+import {
+  DRUM_KITS,
+  DEFAULT_DRUM_KIT,
+  DRUM_GAIN,
+  drumHits,
+  kitById,
+  allKitUrls,
+  type DrumKit,
+} from "./drums.utils";
+
+export { DRUM_KITS, type DrumKit } from "./drums.utils";
 
 // ─── Practice Station engine (shared, persistent) ──────────────────────────────
 // The metronome scheduler, tempo trainer, and countdown timer all live here in a
@@ -135,6 +146,21 @@ function useMetronome() {
     if (typeof window === "undefined") return false;
     return localStorage.getItem("met-accents-only") === "true";
   });
+  // Shuffle / swing feel: play a triplet subdivision with the middle note cut out
+  // (long–short). Overrides the chosen subdivision while on.
+  const [shuffle, setShuffleState] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return localStorage.getItem("met-shuffle") === "true";
+  });
+  const [drumMode, setDrumModeState] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return localStorage.getItem("met-drum-on") === "true";
+  });
+  const [drumKitId, setDrumKitState] = useState<string>(() => {
+    if (typeof window === "undefined") return DEFAULT_DRUM_KIT;
+    const v = localStorage.getItem("met-drum-kit") ?? "";
+    return DRUM_KITS.some((k) => k.id === v) ? v : DEFAULT_DRUM_KIT;
+  });
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentSlot, setCurrentSlot] = useState(-1);
 
@@ -145,18 +171,38 @@ function useMetronome() {
   const sigRef = useRef<TimeSig>(effectiveSig(timeSig, grouping));
   const groupingRef = useRef(grouping);
   const accentsOnlyRef = useRef(accentsOnly);
+  const shuffleRef = useRef(shuffle);
   const volRef = useRef(volume);
   const nextNoteTimeRef = useRef(0);
   const beatCountRef = useRef(0);
   const isPlayingRef = useRef(false);
   const tapTimesRef = useRef<number[]>([]);
 
+  // ─── Drum mode ───────────────────────────────────────────────────────────────
+  // When on, the click is replaced by decoded drum samples. Decoded AudioBuffers
+  // are cached by URL against the shared metronome AudioContext; `drumReadyRef`
+  // gates playback so we fall back to the oscillator click until a kit is loaded.
+  const drumModeRef = useRef(drumMode);
+  const drumKitRef = useRef<DrumKit>(kitById(drumKitId));
+  const drumBuffersRef = useRef<Map<string, AudioBuffer>>(new Map());
+  const drumReadyRef = useRef(false);
+  const hitsRef = useRef(drumHits(effectiveSig(timeSig, grouping)));
+  const hatRRRef = useRef(0);
+  const kickRRRef = useRef(0);
+  const snareRRRef = useRef(0);
+
   useEffect(() => { bpmRef.current = bpm; }, [bpm]);
   useEffect(() => { subRef.current = subdivision; }, [subdivision]);
-  useEffect(() => { sigRef.current = effectiveSig(timeSig, grouping); }, [timeSig, grouping]);
+  useEffect(() => {
+    const sig = effectiveSig(timeSig, grouping);
+    sigRef.current = sig;
+    hitsRef.current = drumHits(sig);
+  }, [timeSig, grouping]);
   useEffect(() => { groupingRef.current = grouping; }, [grouping]);
   useEffect(() => { accentsOnlyRef.current = accentsOnly; }, [accentsOnly]);
+  useEffect(() => { shuffleRef.current = shuffle; }, [shuffle]);
   useEffect(() => { volRef.current = volume; }, [volume]);
+  useEffect(() => { drumModeRef.current = drumMode; }, [drumMode]);
 
   const setVolume = useCallback((v: number) => {
     const clamped = Math.max(0, Math.min(1, v));
@@ -171,8 +217,20 @@ function useMetronome() {
   }, []);
 
   const setSubdivision = useCallback((v: Subdivision) => {
+    // Picking a straight subdivision exits shuffle — they're one feel selector.
     setSubdivisionState(v);
-    try { localStorage.setItem("met-sub", String(v)); } catch {}
+    setShuffleState(false);
+    shuffleRef.current = false;
+    try {
+      localStorage.setItem("met-sub", String(v));
+      localStorage.setItem("met-shuffle", "false");
+    } catch {}
+  }, []);
+
+  const setShuffle = useCallback((v: boolean) => {
+    setShuffleState(v);
+    shuffleRef.current = v;
+    try { localStorage.setItem("met-shuffle", String(v)); } catch {}
   }, []);
 
   const setGrouping = useCallback((groups: number[]) => {
@@ -185,6 +243,51 @@ function useMetronome() {
     setAccentsOnlyState(v);
     try { localStorage.setItem("met-accents-only", String(v)); } catch {}
   }, []);
+
+  // Lazily create / resume the one shared metronome AudioContext.
+  const ensureAudioCtx = useCallback(() => {
+    if (!audioCtxRef.current) audioCtxRef.current = new AudioContext();
+    const ctx = audioCtxRef.current;
+    if (ctx.state === "suspended") ctx.resume();
+    return ctx;
+  }, []);
+
+  // Fetch + decode every sample in a kit, caching by URL. Flips `drumReadyRef`
+  // true once all of the active kit's buffers are present.
+  const loadKit = useCallback((kit: DrumKit) => {
+    const ctx = ensureAudioCtx();
+    const cache = drumBuffersRef.current;
+    const urls = allKitUrls(kit);
+    drumReadyRef.current = urls.every((u) => cache.has(u));
+    urls.forEach((url) => {
+      if (cache.has(url)) return;
+      fetch(url)
+        .then((r) => r.arrayBuffer())
+        .then((buf) => ctx.decodeAudioData(buf))
+        .then((decoded) => {
+          cache.set(url, decoded);
+          if (drumKitRef.current.id === kit.id && allKitUrls(drumKitRef.current).every((u) => cache.has(u))) {
+            drumReadyRef.current = true;
+          }
+        })
+        .catch(() => {});
+    });
+  }, [ensureAudioCtx]);
+
+  const setDrumMode = useCallback((v: boolean) => {
+    setDrumModeState(v);
+    try { localStorage.setItem("met-drum-on", String(v)); } catch {}
+    if (v) loadKit(drumKitRef.current); // preload within the click gesture
+  }, [loadKit]);
+
+  const setDrumKit = useCallback((id: string) => {
+    const kit = kitById(id);
+    drumKitRef.current = kit;
+    drumReadyRef.current = allKitUrls(kit).every((u) => drumBuffersRef.current.has(u));
+    setDrumKitState(kit.id);
+    try { localStorage.setItem("met-drum-kit", kit.id); } catch {}
+    if (drumModeRef.current) loadKit(kit);
+  }, [loadKit]);
 
   const setTimeSig = useCallback((v: string) => {
     setTimeSigState(v);
@@ -213,19 +316,51 @@ function useMetronome() {
     }
   }, [setBpm]);
 
+  // Fire one decoded drum sample at an absolute time, round-robining the piece's
+  // alternate samples and scaling by master volume.
+  const playSample = useCallback((
+    ctx: AudioContext,
+    urls: string[],
+    rrRef: { current: number },
+    gain: number,
+    time: number,
+  ) => {
+    const buf = drumBuffersRef.current.get(urls[rrRef.current % urls.length]);
+    rrRef.current += 1;
+    if (!buf) return;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const g = ctx.createGain();
+    g.gain.value = Math.max(0.0001, gain * volRef.current);
+    src.connect(g);
+    g.connect(ctx.destination);
+    src.start(time);
+  }, []);
+
   const scheduleClick = useCallback((
     ctx: AudioContext,
     time: number,
     slot: number,
   ) => {
-    const sub = subRef.current;
+    const sub = shuffleRef.current ? 3 : subRef.current;
     const sig = sigRef.current;
     const isBeat = slot % sub === 0;
     const beatIdx = slot / sub;
     const isGroupStart = isBeat && (beatIdx === 0 || sig.starts.has(beatIdx));
     const accentsOnly = accentsOnlyRef.current && !!groupingsFor(sig.num);
+    // Shuffle silences the middle note of each triplet → long–short swing.
+    const swingSkip = shuffleRef.current && slot % 3 === 1;
 
-    if (!accentsOnly || isGroupStart) {
+    if (swingSkip) {
+      // no audio this slot; the visual slot update below still fires
+    } else if (drumModeRef.current && drumReadyRef.current) {
+      // Drum groove: hats on every (sounding) slot, kick/snare per the meter's pattern.
+      const kit = drumKitRef.current;
+      const { kick, snare } = hitsRef.current;
+      playSample(ctx, kit.hat, hatRRRef, DRUM_GAIN.hat, time);
+      if (isBeat && kick.has(beatIdx)) playSample(ctx, kit.kick, kickRRRef, DRUM_GAIN.kick, time);
+      if (isBeat && snare.has(beatIdx)) playSample(ctx, kit.snare, snareRRRef, DRUM_GAIN.snare, time);
+    } else if (!accentsOnly || isGroupStart) {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.connect(gain);
@@ -259,12 +394,12 @@ function useMetronome() {
 
     const msFromNow = Math.max(0, (time - ctx.currentTime) * 1000);
     setTimeout(() => setCurrentSlot(slot), msFromNow);
-  }, []);
+  }, [playSample]);
 
   const runScheduler = useCallback(() => {
     const ctx = audioCtxRef.current;
     if (!ctx) return;
-    const sub = subRef.current;
+    const sub = shuffleRef.current ? 3 : subRef.current;
     const totalSlots = sigRef.current.num * sub;
     const spSlot = 60.0 / bpmRef.current / sub;
     while (nextNoteTimeRef.current < ctx.currentTime + SCHEDULE_AHEAD_S) {
@@ -276,17 +411,17 @@ function useMetronome() {
   }, [scheduleClick]);
 
   const start = useCallback(() => {
-    if (!audioCtxRef.current) {
-      audioCtxRef.current = new AudioContext();
-    }
-    const ctx = audioCtxRef.current;
-    if (ctx.state === "suspended") ctx.resume();
+    const ctx = ensureAudioCtx();
+    if (drumModeRef.current) loadKit(drumKitRef.current);
     beatCountRef.current = 0;
+    hatRRRef.current = 0;
+    kickRRRef.current = 0;
+    snareRRRef.current = 0;
     nextNoteTimeRef.current = ctx.currentTime + 0.05;
     isPlayingRef.current = true;
     setIsPlaying(true);
     runScheduler();
-  }, [runScheduler]);
+  }, [runScheduler, ensureAudioCtx, loadKit]);
 
   const stop = useCallback(() => {
     if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null; }
@@ -304,7 +439,7 @@ function useMetronome() {
     audioCtxRef.current?.close();
   }, []);
 
-  return { bpm, setBpm, subdivision, setSubdivision, timeSig, setTimeSig, grouping, setGrouping, accentsOnly, setAccentsOnly, volume, setVolume, isPlaying, toggle, currentSlot, handleTap };
+  return { bpm, setBpm, subdivision, setSubdivision, shuffle, setShuffle, timeSig, setTimeSig, grouping, setGrouping, accentsOnly, setAccentsOnly, volume, setVolume, drumMode, setDrumMode, drumKitId, setDrumKit, isPlaying, toggle, currentSlot, handleTap };
 }
 
 export type MetronomeApi = ReturnType<typeof useMetronome>;

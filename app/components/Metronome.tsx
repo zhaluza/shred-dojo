@@ -15,6 +15,7 @@ import {
   TIME_SIGS,
   MET_MIN_BPM,
   MET_MAX_BPM,
+  DRUM_KITS,
   type TimeSig,
   type Subdivision,
   type MetronomeApi,
@@ -58,6 +59,24 @@ function TripletIcon() {
   );
 }
 
+// Triplet with the middle note cut out — the shuffle/swing feel.
+function ShuffleIcon() {
+  return (
+    <svg
+      width="22" height="14" viewBox="0 0 22 14"
+      fill="currentColor" aria-hidden="true"
+      style={{ display: "inline-block", verticalAlign: "-2px" }}
+    >
+      <text x="11" y="4" textAnchor="middle" fontSize="5" fontStyle="italic" fontFamily="sans-serif">3</text>
+      <rect x="1.5" y="5" width="19" height="1.6" />
+      <rect x="1.5" y="5" width="1.2" height="7" />
+      <rect x="19.3" y="5" width="1.2" height="7" />
+      <ellipse cx="2.1" cy="12.5" rx="2.3" ry="1.6" transform="rotate(-12 2.1 12.5)" />
+      <ellipse cx="19.9" cy="12.5" rx="2.3" ry="1.6" transform="rotate(-12 19.9 12.5)" />
+    </svg>
+  );
+}
+
 // ─── Beat dial (signature element) ───────────────────────────────────────────
 // A ring of subdivision dots around a circle, downbeat at 12 o'clock, with the
 // giant BPM at center that pulses on the downbeat.
@@ -70,14 +89,16 @@ function BeatDial({
   isPlaying,
   reduced,
   accentsOnly,
+  shuffle,
 }: {
   bpm: number;
-  subdivision: Subdivision;
+  subdivision: number;
   timeSig: TimeSig;
   currentSlot: number;
   isPlaying: boolean;
   reduced: boolean;
   accentsOnly: boolean;
+  shuffle: boolean;
 }) {
   const totalSlots = timeSig.num * subdivision;
   const CX = 100;
@@ -111,10 +132,12 @@ function BeatDial({
           const beatIdx = i / subdivision;
           const isDown = isBeat && beatIdx === 0;
           const isAccent = isBeat && timeSig.starts.has(beatIdx);
-          const isActive = isPlaying && i === currentSlot;
+          // Shuffle silences the middle note of each triplet — draw it as a ghost.
+          const isSkipped = shuffle && i % 3 === 1;
+          const isActive = isPlaying && i === currentSlot && !isSkipped;
           const isGroupStart = isBeat && (isDown || isAccent);
-          const muted = accentsOnly && !isGroupStart;
-          const r = isActive ? 8 : isDown ? 6 : isAccent ? 5.5 : isBeat ? 5 : 3.5;
+          const muted = (accentsOnly && !isGroupStart) || isSkipped;
+          const r = isSkipped ? 2 : isActive ? 8 : isDown ? 6 : isAccent ? 5.5 : isBeat ? 5 : 3.5;
           const fill = isActive
             ? "var(--accent)"
             : isBeat
@@ -127,7 +150,7 @@ function BeatDial({
               cy={y}
               r={r}
               fill={fill}
-              style={{ opacity: muted && !isActive ? 0.3 : 1, transition: reduced ? "none" : "r 80ms ease-out, fill 120ms ease-out, opacity 120ms ease-out" }}
+              style={{ opacity: muted && !isActive ? (isSkipped ? 0.2 : 0.3) : 1, transition: reduced ? "none" : "r 80ms ease-out, fill 120ms ease-out, opacity 120ms ease-out" }}
             />
           );
         })}
@@ -176,33 +199,56 @@ function BeatDial({
 function SubdivisionButtons({
   subdivision,
   setSubdivision,
+  shuffle,
+  setShuffle,
 }: {
   subdivision: Subdivision;
   setSubdivision: (v: Subdivision) => void;
+  shuffle: boolean;
+  setShuffle: (v: boolean) => void;
 }) {
+  const subOpts = [
+    { label: "♩", val: 1 as Subdivision, ariaLabel: "Quarter note" },
+    { label: "♫", val: 2 as Subdivision, ariaLabel: "Eighth notes" },
+    { label: null, val: 3 as Subdivision, ariaLabel: "Triplets" },
+  ] as const;
+
+  const cls =
+    "font-display text-[0.7rem] px-[0.6rem] py-[0.35rem] max-[700px]:min-h-[44px] border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]";
+  const styleFor = (on: boolean) => ({
+    background: on ? "var(--accent)" : "transparent",
+    borderColor: on ? "var(--accent)" : "var(--border)",
+    color: on ? "var(--bg)" : "var(--text)",
+    boxShadow: on ? "var(--glow)" : undefined,
+  });
+
   return (
     <div className="flex gap-1">
-      {([
-        { label: "♩", val: 1 as Subdivision, ariaLabel: "Quarter note" },
-        { label: "♫", val: 2 as Subdivision, ariaLabel: "Eighth notes" },
-        { label: null, val: 3 as Subdivision, ariaLabel: "Triplets" },
-      ] as const).map(({ label, val, ariaLabel }) => (
-        <button
-          key={val}
-          onClick={() => setSubdivision(val)}
-          aria-label={ariaLabel}
-          aria-pressed={subdivision === val}
-          className="font-display text-[0.7rem] px-[0.6rem] py-[0.35rem] max-[700px]:min-h-[44px] border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
-          style={{
-            background: subdivision === val ? "var(--accent)" : "transparent",
-            borderColor: subdivision === val ? "var(--accent)" : "var(--border)",
-            color: subdivision === val ? "var(--bg)" : "var(--text)",
-            boxShadow: subdivision === val ? "var(--glow)" : undefined,
-          }}
-        >
-          {label ?? <TripletIcon />}
-        </button>
-      ))}
+      {subOpts.map(({ label, val, ariaLabel }) => {
+        const on = !shuffle && subdivision === val;
+        return (
+          <button
+            key={val}
+            onClick={() => setSubdivision(val)}
+            aria-label={ariaLabel}
+            aria-pressed={on}
+            className={cls}
+            style={styleFor(on)}
+          >
+            {label ?? <TripletIcon />}
+          </button>
+        );
+      })}
+      <button
+        onClick={() => setShuffle(!shuffle)}
+        aria-label="Shuffle feel"
+        aria-pressed={shuffle}
+        title="Shuffle — triplet feel with the middle note cut out (long–short swing)"
+        className={cls}
+        style={styleFor(shuffle)}
+      >
+        <ShuffleIcon />
+      </button>
     </div>
   );
 }
@@ -459,16 +505,80 @@ function KeyDrone() {
   );
 }
 
+// ─── Drum beat ───────────────────────────────────────────────────────────────
+// Replaces the click with a real drum groove: kick/snare on the backbeat, hats
+// on the subdivision (the ♩/♫/triplet control above sets the hat rate).
+
+function DrumPanel({
+  drumMode,
+  setDrumMode,
+  drumKitId,
+  setDrumKit,
+}: {
+  drumMode: boolean;
+  setDrumMode: (v: boolean) => void;
+  drumKitId: string;
+  setDrumKit: (id: string) => void;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-2">
+      <div className="flex items-center justify-center gap-3 flex-wrap">
+        <span className="text-[0.5rem] tracking-[0.16em] uppercase" style={{ color: "var(--muted)" }}>
+          Drum Beat
+        </span>
+        <CtrlButton
+          label={drumMode ? "On" : "Off"}
+          active={drumMode}
+          onClick={() => setDrumMode(!drumMode)}
+          title="Replace the click with a drum groove"
+          small
+        />
+      </div>
+
+      {drumMode && (
+        <>
+          <div className="flex gap-1 flex-wrap justify-center">
+            {DRUM_KITS.map((kit) => {
+              const on = kit.id === drumKitId;
+              return (
+                <button
+                  key={kit.id}
+                  onClick={() => setDrumKit(kit.id)}
+                  aria-label={`Drum kit ${kit.name}`}
+                  aria-pressed={on}
+                  className="font-display text-[0.7rem] tracking-[0.04em] px-[0.55rem] py-[0.35rem] max-[700px]:min-h-[44px] border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                  style={{
+                    background: on ? "var(--accent)" : "transparent",
+                    borderColor: on ? "var(--accent)" : "var(--border)",
+                    color: on ? "var(--bg)" : "var(--text)",
+                    boxShadow: on ? "var(--glow)" : undefined,
+                  }}
+                >
+                  {kit.name}
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-[0.6rem] leading-[1.5] text-center m-0" style={{ color: "var(--faint)" }}>
+            Kick &amp; snare ride the backbeat; the ♩ / ♫ / triplet buttons set the hi-hat rate.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
 // ─── Page ────────────────────────────────────────────────────────────────────
 
 export function Metronome() {
   const reduced = useReducedMotion();
   const { met, ramp, timer } = usePracticeStation();
-  const { bpm, setBpm, subdivision, setSubdivision, timeSig, setTimeSig, grouping, setGrouping, accentsOnly, setAccentsOnly, volume, setVolume, isPlaying, toggle, currentSlot, handleTap } = met;
+  const { bpm, setBpm, subdivision, setSubdivision, shuffle, setShuffle, timeSig, setTimeSig, grouping, setGrouping, accentsOnly, setAccentsOnly, volume, setVolume, drumMode, setDrumMode, drumKitId, setDrumKit, isPlaying, toggle, currentSlot, handleTap } = met;
   const sig = effectiveSig(timeSig, grouping);
   const hasGroupings = !!groupingsFor(sig.num);
   const volPct = Math.round(volume * 100);
-  const feel = subdivision === 1 ? "Quarter" : subdivision === 2 ? "Eighth" : "Triplet";
+  const effSub = shuffle ? 3 : subdivision;
+  const feel = shuffle ? "Shuffle" : subdivision === 1 ? "Quarter" : subdivision === 2 ? "Eighth" : "Triplet";
 
   return (
     <PageShell maxWidth={960}>
@@ -493,12 +603,13 @@ export function Metronome() {
         >
           <BeatDial
               bpm={bpm}
-              subdivision={subdivision}
+              subdivision={effSub}
               timeSig={sig}
               currentSlot={currentSlot}
               isPlaying={isPlaying}
               reduced={reduced}
               accentsOnly={accentsOnly && hasGroupings}
+              shuffle={shuffle}
             />
 
             <div className="flex items-center justify-center gap-2 flex-wrap">
@@ -515,7 +626,7 @@ export function Metronome() {
                 {isPlaying ? "Stop" : "Start"}
               </button>
               <CtrlButton label="Tap" active={false} onClick={handleTap} />
-              <SubdivisionButtons subdivision={subdivision} setSubdivision={setSubdivision} />
+              <SubdivisionButtons subdivision={subdivision} setSubdivision={setSubdivision} shuffle={shuffle} setShuffle={setShuffle} />
             </div>
 
             {/* Time signature */}
@@ -535,6 +646,13 @@ export function Metronome() {
                 setAccentsOnly={setAccentsOnly}
               />
             )}
+
+            <DrumPanel
+              drumMode={drumMode}
+              setDrumMode={setDrumMode}
+              drumKitId={drumKitId}
+              setDrumKit={setDrumKit}
+            />
 
             {/* BPM slider + fine steppers */}
             <div className="flex items-center gap-2">

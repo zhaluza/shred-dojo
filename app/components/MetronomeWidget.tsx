@@ -5,6 +5,7 @@ import {
   effectiveSig,
   MET_MIN_BPM,
   MET_MAX_BPM,
+  DRUM_KITS,
 } from "./practiceStation";
 import { fmtClock } from "./Timer";
 
@@ -70,11 +71,25 @@ function IconTriplet() {
   );
 }
 
+// Triplet with the middle note cut out — the shuffle/swing feel.
+function IconShuffle() {
+  return (
+    <svg width="22" height="12" viewBox="0 0 22 14" fill="currentColor" aria-hidden="true" style={{ display: "block" }}>
+      <text x="11" y="4" textAnchor="middle" fontSize="5" fontStyle="italic" fontFamily="sans-serif">3</text>
+      <rect x="1.5" y="5" width="19" height="1.6" />
+      <rect x="1.5" y="5" width="1.2" height="7" />
+      <rect x="19.3" y="5" width="1.2" height="7" />
+      <ellipse cx="2.1" cy="12.5" rx="2.3" ry="1.6" transform="rotate(-12 2.1 12.5)" />
+      <ellipse cx="19.9" cy="12.5" rx="2.3" ry="1.6" transform="rotate(-12 19.9 12.5)" />
+    </svg>
+  );
+}
+
 // ─── MetronomeWidget ──────────────────────────────────────────────────────────
 
 export function MetronomeWidget() {
   const { met, timer } = usePracticeStation();
-  const { bpm, setBpm, subdivision, setSubdivision, isPlaying, toggle, currentSlot, handleTap, timeSig, grouping } = met;
+  const { bpm, setBpm, subdivision, setSubdivision, shuffle, setShuffle, isPlaying, toggle, currentSlot, handleTap, timeSig, grouping, drumMode, setDrumMode, drumKitId, setDrumKit } = met;
 
   const [mounted, setMounted] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -104,7 +119,8 @@ export function MetronomeWidget() {
 
   const sig = effectiveSig(timeSig, grouping);
   const totalBeats = sig.num;
-  const currentBeat = currentSlot >= 0 ? Math.floor(currentSlot / subdivision) : -1;
+  const effSub = shuffle ? 3 : subdivision;
+  const currentBeat = currentSlot >= 0 ? Math.floor(currentSlot / effSub) : -1;
 
   useEffect(() => { setMounted(true); }, []);
 
@@ -129,11 +145,11 @@ export function MetronomeWidget() {
   // Visual pulse on each beat (fires when the engine's slot lands on a beat).
   useEffect(() => {
     if (!isPlaying || currentSlot < 0) return;
-    if (currentSlot % subdivision !== 0) return;
+    if (currentSlot % (shuffle ? 3 : subdivision) !== 0) return;
     setPulse(true);
     const id = setTimeout(() => setPulse(false), 80);
     return () => clearTimeout(id);
-  }, [currentSlot, isPlaying, subdivision]);
+  }, [currentSlot, isPlaying, subdivision, shuffle]);
 
   // BPM drag — vertical drag on number; click (no drag) enters type mode.
   const handleBpmMouseDown = useCallback(
@@ -464,7 +480,7 @@ export function MetronomeWidget() {
             </div>
             <div style={{ display: "flex", gap: 3 }}>
               {subdivOptions.map(({ val, label, icon }) => {
-                const active = subdivision === val;
+                const active = !shuffle && subdivision === val;
                 const hk = `sub${val}`;
                 const isHov = hoveredEl === hk;
                 return (
@@ -494,7 +510,87 @@ export function MetronomeWidget() {
                   </button>
                 );
               })}
+              <button
+                onClick={() => setShuffle(!shuffle)}
+                onMouseEnter={() => setHoveredEl("shuffle")}
+                onMouseLeave={() => setHoveredEl(null)}
+                title="Shuffle — triplet feel with the middle note cut out"
+                aria-label="Shuffle feel"
+                aria-pressed={shuffle}
+                style={{
+                  flex: 1,
+                  padding: isMobile ? "9px 2px" : "5px 2px",
+                  background: shuffle ? C.text : "transparent",
+                  border: `1px solid ${shuffle ? C.text : hoveredEl === "shuffle" ? C.text : C.border}`,
+                  color: shuffle ? C.bg : C.text,
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  minHeight: isMobile ? 40 : undefined,
+                  transition: "background 80ms, color 80ms, border-color 80ms",
+                }}
+              >
+                <IconShuffle />
+              </button>
             </div>
+          </div>
+
+          {/* Drums */}
+          <div style={{ padding: "0 12px 10px" }}>
+            <button
+              onClick={() => setDrumMode(!drumMode)}
+              onMouseEnter={() => setHoveredEl("drums")}
+              onMouseLeave={() => setHoveredEl(null)}
+              aria-pressed={drumMode}
+              title="Replace the click with a drum groove"
+              style={{
+                ...btnBase,
+                width: "100%",
+                fontSize: "0.58rem",
+                letterSpacing: "0.1em",
+                padding: isMobile ? "9px 0" : "5px 0",
+                background: drumMode ? C.accent : "transparent",
+                border: `1px solid ${drumMode ? C.accent : hoveredEl === "drums" ? C.text : C.border}`,
+                color: drumMode ? (isDark ? C.bg : "#fff") : C.text,
+                minHeight: isMobile ? 40 : undefined,
+                transition: "background 80ms, color 80ms, border-color 80ms",
+              }}
+            >
+              Drums {drumMode ? "On" : "Off"}
+            </button>
+            {drumMode && (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 3, marginTop: 6 }}>
+                {DRUM_KITS.map((kit) => {
+                  const on = kit.id === drumKitId;
+                  const hk = `kit-${kit.id}`;
+                  return (
+                    <button
+                      key={kit.id}
+                      onClick={() => setDrumKit(kit.id)}
+                      onMouseEnter={() => setHoveredEl(hk)}
+                      onMouseLeave={() => setHoveredEl(null)}
+                      aria-pressed={on}
+                      title={`Drum kit ${kit.name}`}
+                      style={{
+                        ...btnBase,
+                        flex: "1 0 45%",
+                        fontSize: "0.52rem",
+                        letterSpacing: "0.03em",
+                        padding: isMobile ? "8px 2px" : "5px 2px",
+                        background: on ? C.accent : "transparent",
+                        border: `1px solid ${on ? C.accent : hoveredEl === hk ? C.text : C.border}`,
+                        color: on ? (isDark ? C.bg : "#fff") : C.text,
+                        minHeight: isMobile ? 36 : undefined,
+                        transition: "background 80ms, color 80ms, border-color 80ms",
+                      }}
+                    >
+                      {kit.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* Fine adjustment */}
