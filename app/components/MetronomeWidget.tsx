@@ -89,7 +89,7 @@ function IconShuffle() {
 
 export function MetronomeWidget() {
   const { met, timer } = usePracticeStation();
-  const { bpm, setBpm, subdivision, setSubdivision, shuffle, setShuffle, isPlaying, toggle, currentSlot, handleTap, timeSig, grouping, drumMode, setDrumMode, drumKitId, setDrumKit } = met;
+  const { bpm, setBpm, subdivision, setSubdivision, shuffle, setShuffle, isPlaying, toggle, currentSlot, handleTap, timeSig, grouping, drumMode, setDrumMode, drumKitId, setDrumKit, volume, setVolume } = met;
 
   const [mounted, setMounted] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -591,6 +591,40 @@ export function MetronomeWidget() {
                 })}
               </div>
             )}
+          </div>
+
+          {/* Volume */}
+          <div style={{ padding: "0 12px 10px", display: "flex", alignItems: "center", gap: 8 }}>
+            <span style={{
+              fontFamily: "'IBM Plex Mono', monospace",
+              fontSize: "0.5rem",
+              letterSpacing: "0.14em",
+              textTransform: "uppercase",
+              color: C.muted,
+              flexShrink: 0,
+            }}>
+              Vol
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={Math.round(volume * 100)}
+              onChange={(e) => setVolume(parseInt(e.target.value, 10) / 100)}
+              aria-label="Metronome volume"
+              style={{ flex: 1, minWidth: 0, accentColor: C.accent }}
+            />
+            <span style={{
+              fontFamily: "'IBM Plex Mono', monospace",
+              fontSize: "0.62rem",
+              fontVariantNumeric: "tabular-nums",
+              color: C.muted,
+              flexShrink: 0,
+              width: "2.6ch",
+              textAlign: "right",
+            }}>
+              {Math.round(volume * 100)}
+            </span>
           </div>
 
           {/* Fine adjustment */}
