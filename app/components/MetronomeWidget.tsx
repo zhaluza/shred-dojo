@@ -97,6 +97,8 @@ export function MetronomeWidget() {
   const [pulse, setPulse] = useState(false);
   const [editingBpm, setEditingBpm] = useState(false);
   const [bpmInputVal, setBpmInputVal] = useState("");
+  const [editingTimerLen, setEditingTimerLen] = useState(false);
+  const [timerLenInputVal, setTimerLenInputVal] = useState("");
   const [droneKey, setDroneKey] = useState<number | null>(null);
   const [hoveredEl, setHoveredEl] = useState<string | null>(null);
   const [windowWidth, setWindowWidth] = useState(
@@ -111,6 +113,7 @@ export function MetronomeWidget() {
   const dragStartRef = useRef<{ y: number; bpm: number } | null>(null);
   const dragMovedRef = useRef(false);
   const bpmInputElRef = useRef<HTMLInputElement>(null);
+  const timerLenInputElRef = useRef<HTMLInputElement>(null);
 
   // Independent quick-drone (its own AudioContext — separate from the metronome).
   const droneCtxRef = useRef<AudioContext | null>(null);
@@ -141,6 +144,14 @@ export function MetronomeWidget() {
       bpmInputElRef.current.select();
     }
   }, [editingBpm]);
+
+  // Auto-focus timer-length input when entering edit mode.
+  useEffect(() => {
+    if (editingTimerLen && timerLenInputElRef.current) {
+      timerLenInputElRef.current.focus();
+      timerLenInputElRef.current.select();
+    }
+  }, [editingTimerLen]);
 
   // Visual pulse on each beat (fires when the engine's slot lands on a beat).
   useEffect(() => {
@@ -222,6 +233,14 @@ export function MetronomeWidget() {
     }
     setEditingBpm(false);
   }, [bpmInputVal, setBpm]);
+
+  const commitTimerLenInput = useCallback(() => {
+    const val = parseInt(timerLenInputVal, 10);
+    if (!isNaN(val) && timerLenInputVal.trim() !== "") {
+      timer.applyCustom(String(Math.min(timer.maxMin, Math.max(1, val))));
+    }
+    setEditingTimerLen(false);
+  }, [timerLenInputVal, timer]);
 
   const handleWheel = useCallback((e: React.WheelEvent) => {
     e.preventDefault();
@@ -714,15 +733,65 @@ export function MetronomeWidget() {
               }}>
                 Timer
               </span>
-              <span style={{
-                fontFamily: "'IBM Plex Mono', monospace",
-                fontSize: "1.15rem",
-                fontWeight: 600,
-                fontVariantNumeric: "tabular-nums",
-                color: timer.done ? C.accent : C.text,
-                lineHeight: 1,
-              }}>
-                {fmtClock(timer.remaining)}
+              <span style={{ display: "flex", alignItems: "baseline", gap: 5 }}>
+                <span style={{
+                  fontFamily: "'IBM Plex Mono', monospace",
+                  fontSize: "1.15rem",
+                  fontWeight: 600,
+                  fontVariantNumeric: "tabular-nums",
+                  color: timer.done ? C.accent : C.text,
+                  lineHeight: 1,
+                }}>
+                  {fmtClock(timer.remaining)}
+                </span>
+                {editingTimerLen ? (
+                  <span style={{ display: "flex", alignItems: "baseline", gap: 2 }}>
+                    <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: "0.62rem", color: C.muted }}>/</span>
+                    <input
+                      ref={timerLenInputElRef}
+                      type="text"
+                      inputMode="numeric"
+                      value={timerLenInputVal}
+                      onChange={(e) => setTimerLenInputVal(e.target.value)}
+                      onBlur={commitTimerLenInput}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") commitTimerLenInput();
+                        if (e.key === "Escape") setEditingTimerLen(false);
+                      }}
+                      style={{
+                        fontFamily: "'IBM Plex Mono', monospace",
+                        fontSize: "0.62rem",
+                        fontVariantNumeric: "tabular-nums",
+                        color: C.text,
+                        background: "transparent",
+                        border: "none",
+                        borderBottom: `1px solid ${C.accent}`,
+                        outline: "none",
+                        width: "2.2ch",
+                        textAlign: "center",
+                        padding: 0,
+                      }}
+                    />
+                    <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: "0.62rem", color: C.muted }}>min</span>
+                  </span>
+                ) : (
+                  <span
+                    onClick={() => {
+                      setTimerLenInputVal(String(Math.round(timer.target / 60)));
+                      setEditingTimerLen(true);
+                    }}
+                    title="Click to set session length (minutes)"
+                    style={{
+                      fontFamily: "'IBM Plex Mono', monospace",
+                      fontSize: "0.62rem",
+                      fontVariantNumeric: "tabular-nums",
+                      color: C.muted,
+                      cursor: "pointer",
+                    }}
+                  >
+                    / {fmtClock(timer.target)}
+                  </span>
+                )}
               </span>
             </div>
             <div style={{ display: "flex", gap: 6 }}>
@@ -759,6 +828,24 @@ export function MetronomeWidget() {
               >
                 +5
               </button>
+              {(!timer.pending && (timer.running || timer.remaining !== timer.target)) && (
+                <button
+                  onClick={timer.stop}
+                  style={{
+                    ...btnBase,
+                    flex: 1,
+                    fontSize: "0.66rem",
+                    letterSpacing: "0.06em",
+                    padding: isMobile ? "10px 0" : "6px 0",
+                    background: "transparent",
+                    border: `1px solid ${C.border}`,
+                    color: C.text,
+                    minHeight: isMobile ? 40 : undefined,
+                  }}
+                >
+                  Stop
+                </button>
+              )}
               <button
                 onClick={timer.reset}
                 aria-label="Reset timer"

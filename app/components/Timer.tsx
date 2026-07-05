@@ -57,6 +57,7 @@ export interface TimerController {
   maxMin: number;
   toggle: () => void;
   addFive: () => void;
+  stop: () => void;
   reset: () => void;
   setPreset: (mins: number) => void;
   applyCustom: (raw: string) => void;
@@ -246,6 +247,13 @@ export function useTimer({
     setRunning(false);
     setRemaining(target);
   };
+  // End the current sitting and surface it for save/discard, without restarting
+  // the countdown back to the full length (unlike reset) — for logging progress
+  // when stopping early, part-way through a session.
+  const stop = () => {
+    finishRun();
+    setRunning(false);
+  };
 
   const saveSession = () => {
     if (pending) onLogSession?.(pending.sec, label.trim());
@@ -270,6 +278,7 @@ export function useTimer({
     maxMin,
     toggle,
     addFive,
+    stop,
     reset,
     setPreset,
     applyCustom,
@@ -282,13 +291,16 @@ export function useTimer({
 export function TimerView({ controller }: { controller: TimerController }) {
   const {
     target, remaining, running, done, pending, label, setLabel, customMin,
-    isPresetActive, presets, maxMin, toggle, addFive, reset, setPreset,
+    isPresetActive, presets, maxMin, toggle, addFive, stop, reset, setPreset,
     applyCustom, saveSession, discardSession,
   } = controller;
 
   const mm = String(Math.floor(remaining / 60)).padStart(2, "0");
   const ss = String(remaining % 60).padStart(2, "0");
   const pct = target ? (remaining / target) * 100 : 0;
+  // Offer "Stop" (end + log without restarting) whenever a sitting is in
+  // progress and hasn't already finished into a pending review.
+  const canStop = !pending && (running || remaining !== target);
 
   return (
     <div>
@@ -374,6 +386,9 @@ export function TimerView({ controller }: { controller: TimerController }) {
           {running ? "Pause" : done ? "Restart" : "Start"}
         </button>
         <CtrlButton label="+5 min" active={false} onClick={addFive} normalCase />
+        {canStop && (
+          <CtrlButton label="Stop" active={false} onClick={stop} normalCase />
+        )}
         <button
           onClick={reset}
           aria-label="Reset timer"

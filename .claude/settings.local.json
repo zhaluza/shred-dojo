@@ -69,7 +69,12 @@
       "WebFetch(domain:www.reddit.com)",
       "Bash(pkill -f \"react-router\")",
       "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:5173/math-chords)",
-      "Bash(curl -s http://localhost:5173/math-chords)"
+      "Bash(curl -s http://localhost:5173/math-chords)",
+      "Skill(run)",
+      "Bash(npx --yes playwright install chromium)",
+      "Bash(npx --yes playwright-core@1.61.1 --version)",
+      "Bash(npx --yes -p playwright-core node verify.mjs)",
+      "Bash(npm init *)"
     ]
   }
 }
