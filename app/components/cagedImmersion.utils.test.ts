@@ -77,10 +77,12 @@ describe("lessons", () => {
   it("computes transposed harmony lines", () => {
     const lessonC = LESSONS.find((l) => l.id === "C")!;
     expect(lessonHarmony(lessonC, 7)).toEqual(["G", "C", "D"]); // key of G
+    const lessonE = LESSONS.find((l) => l.id === "E")!;
+    expect(lessonHarmony(lessonE, 9)).toEqual(["Am", "Dm", "E7"]); // key of A minor i-iv-V7
     const lessonG = LESSONS.find((l) => l.id === "G")!;
-    expect(lessonHarmony(lessonG, 9)).toEqual(["Am", "Dm", "E7"]); // key of A minor i-iv-V7
+    expect(lessonHarmony(lessonG, 7)).toEqual(["G7", "C7"]); // I7 → IV7
     const lessonB = LESSONS.find((l) => l.id === "B")!;
-    expect(lessonHarmony(lessonB, 7)).toEqual(["G7", "C7"]); // I7 → IV7
+    expect(lessonHarmony(lessonB, 7)).toEqual(["G", "C", "D"]); // I → IV → V
   });
 
   it("resolves clustered, in-range zone diagrams for every lesson in every key", () => {

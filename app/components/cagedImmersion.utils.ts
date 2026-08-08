@@ -399,13 +399,13 @@ export const LESSONS: Lesson[] = [
 // PDF (pp. 12–26). These are the authoritative examples; the live diagrams above
 // them transpose, but these tabs stay in G.
 const EXAMPLE_IMAGES: Record<string, string[]> = {
-  A: ["/tabs/caged/a-1.png", "/tabs/caged/a-2.png"],
-  B: ["/tabs/caged/b-1.png"],
-  C: ["/tabs/caged/c-1.png", "/tabs/caged/c-2.png", "/tabs/caged/c-3.png"],
-  D: ["/tabs/caged/d-1.png", "/tabs/caged/d-2.png"],
-  E: ["/tabs/caged/e-1.png"],
-  F: ["/tabs/caged/f-1.png", "/tabs/caged/f-2.png", "/tabs/caged/f-3.png"],
-  G: ["/tabs/caged/g-1.png", "/tabs/caged/g-2.png", "/tabs/caged/g-3.png"],
+  A: ["/tabs/caged/a-1.png", "/tabs/caged/a-2.png", "/tabs/caged/a-3.png"],
+  B: ["/tabs/caged/b-1.png", "/tabs/caged/b-2.png"],
+  C: ["/tabs/caged/c-1.png"],
+  D: ["/tabs/caged/d-1.png", "/tabs/caged/d-2.png", "/tabs/caged/d-3.png"],
+  E: ["/tabs/caged/e-1.png", "/tabs/caged/e-2.png", "/tabs/caged/e-3.png"],
+  F: ["/tabs/caged/f-1.png", "/tabs/caged/f-2.png"],
+  G: ["/tabs/caged/g-1.png"],
 };
 
 /** The canonical G-key transcription scans for a lesson. */
