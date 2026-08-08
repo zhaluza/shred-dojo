@@ -7,10 +7,19 @@
 //   • the seven exercise lessons (pp. 12–26) and their I–IV–V → CAGED-shape zones,
 //   • full-neck scale notes for the Phrasing Trick (pp. 10–11).
 
-import type { CagedShapeName, Degree, StringName } from "./scalePositions.types";
+import type {
+  CagedShapeName,
+  Degree,
+  StringName,
+} from "./scalePositions.types";
 import type { ChordType, ChordVoicingData } from "./chordVoicings.types";
 import { buildChordVoicings } from "./chordVoicings.utils";
-import { NOTE_NAMES, OPEN_PCS, STRING_NAMES, mod12 } from "./pentatonicPractice.utils";
+import {
+  NOTE_NAMES,
+  OPEN_PCS,
+  STRING_NAMES,
+  mod12,
+} from "./pentatonicPractice.utils";
 
 export type ConceptMode = "major" | "minor";
 
@@ -97,8 +106,14 @@ export function rowVoicings(
   const min = Math.min(...raw.map((v) => v.baseFret));
   let shift = 0;
   let m = min;
-  while (m > 12) { m -= 12; shift += 12; }
-  while (m < 1) { m += 12; shift -= 12; }
+  while (m > 12) {
+    m -= 12;
+    shift += 12;
+  }
+  while (m < 1) {
+    m += 12;
+    shift -= 12;
+  }
   return raw.map((v, i) => ({
     shape: shapes[i],
     voicing: { ...v, baseFret: v.baseFret - shift },
@@ -107,7 +122,11 @@ export function rowVoicings(
 
 // ─── Exercise lessons (pp. 12–26) ──────────────────────────────────────────────
 
-export type HarmonyRole = { numeral: string; semis: number; quality: ChordType };
+export type HarmonyRole = {
+  numeral: string;
+  semis: number;
+  quality: ChordType;
+};
 export type DiagramCell = {
   role: string;
   shape: CagedShapeName;
@@ -131,14 +150,22 @@ export type Lesson = {
 };
 
 // I–IV–V → CAGED-shape zone tables (from the course / the scratch prototype).
-const ZONES_MAJOR: { I: CagedShapeName; IV: CagedShapeName; V: CagedShapeName }[] = [
+const ZONES_MAJOR: {
+  I: CagedShapeName;
+  IV: CagedShapeName;
+  V: CagedShapeName;
+}[] = [
   { I: "E", IV: "A", V: "C" },
   { I: "D", IV: "G", V: "A" },
   { I: "C", IV: "E", V: "G" },
   { I: "A", IV: "D", V: "E" },
   { I: "G", IV: "C", V: "D" },
 ];
-const ZONES_MINOR: { i: CagedShapeName; iv: CagedShapeName; V: CagedShapeName }[] = [
+const ZONES_MINOR: {
+  i: CagedShapeName;
+  iv: CagedShapeName;
+  V: CagedShapeName;
+}[] = [
   { i: "E", iv: "A", V: "C" },
   { i: "C", iv: "E", V: "G" },
   { i: "A", iv: "D", V: "E" },
@@ -181,6 +208,135 @@ function minorZones(): DiagramZoneSpec[] {
 export const LESSONS: Lesson[] = [
   {
     id: "A",
+    title: "Major CAGED Shapes & the 1-4-5",
+    pages: "pp. 15–17",
+    tag: "Major",
+    sound: "major",
+    menu: "Play the I-IV-V as CAGED chord shapes, zone by zone up the neck.",
+    concept:
+      "Play the I–IV–V staying inside one neck zone, where each chord falls under your fingers as a specific CAGED shape. Break each chord into a three-note major triad arpeggio — root–3rd–5th, ascending — then run I→IV→V→I and repeat an octave higher in the same zone. The five exercises walk the trio up through all five CAGED zones.",
+    steps: [
+      "Pick a zone. Strum the three CAGED chord shapes (I, IV, V) to lock in the position.",
+      "Arpeggiate each chord root → 3rd → 5th, ascending — the three dots in each diagram.",
+      "Run it I → IV → V → I, then repeat the same triads an octave higher in the zone.",
+      "Move to the next zone, then change key — the shapes are identical, only the fret moves.",
+    ],
+    harmony: [
+      { numeral: "I", semis: I_SEMI, quality: "maj" },
+      { numeral: "IV", semis: IV_SEMI, quality: "maj" },
+      { numeral: "V", semis: V_SEMI, quality: "maj" },
+    ],
+    zones: majorZones(),
+  },
+  {
+    id: "B",
+    title: "CAGED Scales, Arpeggios, 1-4-5",
+    pages: "pp. 18–19",
+    tag: "Major",
+    sound: "major",
+    menu: "Run flowing scale & arpeggio lines through the I-IV-V in position.",
+    concept:
+      "The melodic step up from the previous lesson. Where that one leapt through bare three-note triads, here you run flowing, mostly stepwise major-scale lines through the same I–IV–V while staying in one position, bending toward each chord's tones as it arrives. Same five CAGED zones — anchored on the I shape shown.",
+    steps: [
+      "Loop a I-IV-V backing.",
+      "In one zone, play continuous major-scale lines that bend toward the current chord's tones.",
+      "Land on chord tones at the change; pass through the rest.",
+      "Repeat zone by zone, then change key.",
+    ],
+    harmony: [
+      { numeral: "I", semis: I_SEMI, quality: "maj" },
+      { numeral: "IV", semis: IV_SEMI, quality: "maj" },
+      { numeral: "V", semis: V_SEMI, quality: "maj" },
+    ],
+    zones: [
+      {
+        label:
+          "The five positions you run lines through — the I chord anchoring each CAGED zone",
+        cells: (["C", "A", "G", "E", "D"] as CagedShapeName[]).map(
+          (shape) => ({
+            role: "I",
+            shape,
+            semis: I_SEMI,
+            quality: "maj" as ChordType,
+          }),
+        ),
+      },
+    ],
+  },
+  {
+    id: "C",
+    title: "Horizontally Through the 1-4-5",
+    pages: "p. 20",
+    tag: "Major",
+    sound: "major",
+    menu: "Connect the I-IV-V horizontally, climbing up the neck.",
+    concept:
+      "The same root–3rd–5th triad arpeggios as the CAGED-shapes lesson, but played horizontally instead of inside a box. Each repetition climbs to the next position up the neck, tracing the I–IV–V along the length of the strings. This trains you to connect the CAGED zones lengthwise rather than staying put.",
+    steps: [
+      "Loop a I-IV-V. Play the low root–3rd–5th triads of each chord in the first position.",
+      "On the repeat, shift the same 1-3-5 triads up to the next position; keep climbing.",
+      "Travel from the bottom of the neck to the top in one sweep, then reverse back down.",
+      "Do it in several keys — only the starting fret changes.",
+    ],
+    harmony: [
+      { numeral: "I", semis: I_SEMI, quality: "maj" },
+      { numeral: "IV", semis: IV_SEMI, quality: "maj" },
+      { numeral: "V", semis: V_SEMI, quality: "maj" },
+    ],
+    zones: [majorZones()[0], majorZones()[4]].map((z, i) => ({
+      ...z,
+      label:
+        i === 0
+          ? "Start low · Zone 1"
+          : "Travel up · Zone 5 (then keep climbing)",
+    })),
+  },
+  {
+    id: "D",
+    title: "Dominant Scales, Arpeggios, 1-4-5",
+    pages: "pp. 21–23",
+    tag: "Dominant",
+    sound: "dominant",
+    menu: "The dominant/blues version: I7-IV7-V7 through the zones.",
+    concept:
+      "The scale/arpeggio lesson applied to an all-dominant (blues) progression: every chord is a dom7. Use each chord's dominant-7 scale and arpeggio (watch the ♭7s), flowing through the changes in each CAGED zone.",
+    steps: [
+      "Loop a I7-IV7-V7 vamp.",
+      "Over each chord switch to its dominant-7 scale / arpeggio.",
+      "Connect them in position, then move up a zone.",
+      "Change key — this is the dominant/blues counterpart to the major lesson.",
+    ],
+    harmony: [
+      { numeral: "I7", semis: I_SEMI, quality: "dom7" },
+      { numeral: "IV7", semis: IV_SEMI, quality: "dom7" },
+      { numeral: "V7", semis: V_SEMI, quality: "dom7" },
+    ],
+    zones: domZones(),
+  },
+  {
+    id: "E",
+    title: "Minor CAGED Shapes & the 1-4-5",
+    pages: "pp. 24–26",
+    tag: "Minor",
+    sound: "minor",
+    menu: "Minor i-iv with a dominant V7 — raise the 7th over the V.",
+    concept:
+      "The minor-key parallel. Block chords first, then each chord as a three-note triad arpeggio: the i and iv are minor triads — root–♭3rd–5th — but the V is dominant (its arpeggio uses the major 3rd, the raised 7th / leading tone) that pulls back to the i. Run i→iv→V7→i in each CAGED shape.",
+    steps: [
+      "Pick an exercise/zone. Strum the three shapes: minor i, minor iv, dominant V7.",
+      "Arpeggiate i and iv root → ♭3rd → 5th; arpeggiate the V7 with its major 3rd to lead back.",
+      "Run i → iv → V7 → i — minor sound over i and iv, dominant sound over the V7.",
+      "Move zone by zone, then change key.",
+    ],
+    harmony: [
+      { numeral: "i", semis: I_SEMI, quality: "min" },
+      { numeral: "iv", semis: IV_SEMI, quality: "min" },
+      { numeral: "V7", semis: V_SEMI, quality: "dom7" },
+    ],
+    zones: minorZones(),
+  },
+  {
+    id: "F",
     title: "1→5 Major Scale Ear Training",
     pages: "pp. 12–13",
     tag: "Major",
@@ -209,7 +365,7 @@ export const LESSONS: Lesson[] = [
     ],
   },
   {
-    id: "B",
+    id: "G",
     title: "Dom7 to 4 Dom7",
     pages: "p. 14",
     tag: "Dominant",
@@ -236,129 +392,6 @@ export const LESSONS: Lesson[] = [
         ],
       },
     ],
-  },
-  {
-    id: "C",
-    title: "Major CAGED Shapes & the 1-4-5",
-    pages: "pp. 15–17",
-    tag: "Major",
-    sound: "major",
-    menu: "Play the I-IV-V as CAGED chord shapes, zone by zone up the neck.",
-    concept:
-      "Play the I–IV–V staying inside one neck zone, where each chord falls under your fingers as a specific CAGED shape. Break each chord into a three-note major triad arpeggio — root–3rd–5th, ascending — then run I→IV→V→I and repeat an octave higher in the same zone. The five exercises walk the trio up through all five CAGED zones.",
-    steps: [
-      "Pick a zone. Strum the three CAGED chord shapes (I, IV, V) to lock in the position.",
-      "Arpeggiate each chord root → 3rd → 5th, ascending — the three dots in each diagram.",
-      "Run it I → IV → V → I, then repeat the same triads an octave higher in the zone.",
-      "Move to the next zone, then change key — the shapes are identical, only the fret moves.",
-    ],
-    harmony: [
-      { numeral: "I", semis: I_SEMI, quality: "maj" },
-      { numeral: "IV", semis: IV_SEMI, quality: "maj" },
-      { numeral: "V", semis: V_SEMI, quality: "maj" },
-    ],
-    zones: majorZones(),
-  },
-  {
-    id: "D",
-    title: "CAGED Scales, Arpeggios, 1-4-5",
-    pages: "pp. 18–19",
-    tag: "Major",
-    sound: "major",
-    menu: "Run flowing scale & arpeggio lines through the I-IV-V in position.",
-    concept:
-      "The melodic step up from the previous lesson. Where that one leapt through bare three-note triads, here you run flowing, mostly stepwise major-scale lines through the same I–IV–V while staying in one position, bending toward each chord's tones as it arrives. Same five CAGED zones — anchored on the I shape shown.",
-    steps: [
-      "Loop a I-IV-V backing.",
-      "In one zone, play continuous major-scale lines that bend toward the current chord's tones.",
-      "Land on chord tones at the change; pass through the rest.",
-      "Repeat zone by zone, then change key.",
-    ],
-    harmony: [
-      { numeral: "I", semis: I_SEMI, quality: "maj" },
-      { numeral: "IV", semis: IV_SEMI, quality: "maj" },
-      { numeral: "V", semis: V_SEMI, quality: "maj" },
-    ],
-    zones: [
-      {
-        label: "The five positions you run lines through — the I chord anchoring each CAGED zone",
-        cells: (["C", "A", "G", "E", "D"] as CagedShapeName[]).map((shape) => ({
-          role: "I",
-          shape,
-          semis: I_SEMI,
-          quality: "maj" as ChordType,
-        })),
-      },
-    ],
-  },
-  {
-    id: "E",
-    title: "Horizontally Through the 1-4-5",
-    pages: "p. 20",
-    tag: "Major",
-    sound: "major",
-    menu: "Connect the I-IV-V horizontally, climbing up the neck.",
-    concept:
-      "The same root–3rd–5th triad arpeggios as the CAGED-shapes lesson, but played horizontally instead of inside a box. Each repetition climbs to the next position up the neck, tracing the I–IV–V along the length of the strings. This trains you to connect the CAGED zones lengthwise rather than staying put.",
-    steps: [
-      "Loop a I-IV-V. Play the low root–3rd–5th triads of each chord in the first position.",
-      "On the repeat, shift the same 1-3-5 triads up to the next position; keep climbing.",
-      "Travel from the bottom of the neck to the top in one sweep, then reverse back down.",
-      "Do it in several keys — only the starting fret changes.",
-    ],
-    harmony: [
-      { numeral: "I", semis: I_SEMI, quality: "maj" },
-      { numeral: "IV", semis: IV_SEMI, quality: "maj" },
-      { numeral: "V", semis: V_SEMI, quality: "maj" },
-    ],
-    zones: [majorZones()[0], majorZones()[4]].map((z, i) => ({
-      ...z,
-      label: i === 0 ? "Start low · Zone 1" : "Travel up · Zone 5 (then keep climbing)",
-    })),
-  },
-  {
-    id: "F",
-    title: "Dominant Scales, Arpeggios, 1-4-5",
-    pages: "pp. 21–23",
-    tag: "Dominant",
-    sound: "dominant",
-    menu: "The dominant/blues version: I7-IV7-V7 through the zones.",
-    concept:
-      "The scale/arpeggio lesson applied to an all-dominant (blues) progression: every chord is a dom7. Use each chord's dominant-7 scale and arpeggio (watch the ♭7s), flowing through the changes in each CAGED zone.",
-    steps: [
-      "Loop a I7-IV7-V7 vamp.",
-      "Over each chord switch to its dominant-7 scale / arpeggio.",
-      "Connect them in position, then move up a zone.",
-      "Change key — this is the dominant/blues counterpart to the major lesson.",
-    ],
-    harmony: [
-      { numeral: "I7", semis: I_SEMI, quality: "dom7" },
-      { numeral: "IV7", semis: IV_SEMI, quality: "dom7" },
-      { numeral: "V7", semis: V_SEMI, quality: "dom7" },
-    ],
-    zones: domZones(),
-  },
-  {
-    id: "G",
-    title: "Minor CAGED Shapes & the 1-4-5",
-    pages: "pp. 24–26",
-    tag: "Minor",
-    sound: "minor",
-    menu: "Minor i-iv with a dominant V7 — raise the 7th over the V.",
-    concept:
-      "The minor-key parallel. Block chords first, then each chord as a three-note triad arpeggio: the i and iv are minor triads — root–♭3rd–5th — but the V is dominant (its arpeggio uses the major 3rd, the raised 7th / leading tone) that pulls back to the i. Run i→iv→V7→i in each CAGED shape.",
-    steps: [
-      "Pick an exercise/zone. Strum the three shapes: minor i, minor iv, dominant V7.",
-      "Arpeggiate i and iv root → ♭3rd → 5th; arpeggiate the V7 with its major 3rd to lead back.",
-      "Run i → iv → V7 → i — minor sound over i and iv, dominant sound over the V7.",
-      "Move zone by zone, then change key.",
-    ],
-    harmony: [
-      { numeral: "i", semis: I_SEMI, quality: "min" },
-      { numeral: "iv", semis: IV_SEMI, quality: "min" },
-      { numeral: "V7", semis: V_SEMI, quality: "dom7" },
-    ],
-    zones: minorZones(),
   },
 ];
 
@@ -414,7 +447,10 @@ function clusterZone(cells: DiagramCell[], tonicPc: number): ResolvedCell[] {
   });
 }
 
-export function resolveLessonZones(lesson: Lesson, tonicPc: number): ResolvedZone[] {
+export function resolveLessonZones(
+  lesson: Lesson,
+  tonicPc: number,
+): ResolvedZone[] {
   return lesson.zones.map((z) => ({
     label: z.label,
     cells: clusterZone(z.cells, tonicPc),
@@ -423,7 +459,9 @@ export function resolveLessonZones(lesson: Lesson, tonicPc: number): ResolvedZon
 
 /** The chord-name harmony line for a lesson in a given key, e.g. "G → C → D". */
 export function lessonHarmony(lesson: Lesson, tonicPc: number): string[] {
-  return lesson.harmony.map((r) => chordName(mod12(tonicPc + r.semis), r.quality));
+  return lesson.harmony.map((r) =>
+    chordName(mod12(tonicPc + r.semis), r.quality),
+  );
 }
 
 // ─── Concepts data ─────────────────────────────────────────────────────────────
@@ -461,8 +499,24 @@ export function cagedShapeRow(
 
 // ─── Phrasing Trick — full-neck scale notes (pp. 10–11) ────────────────────────
 
-const MAJOR_DEGREES: Record<number, Degree> = { 0: "R", 2: "2", 4: "3", 5: "4", 7: "5", 9: "6", 11: "7" };
-const MINOR_DEGREES: Record<number, Degree> = { 0: "R", 2: "2", 3: "b3", 5: "4", 7: "5", 8: "b6", 10: "b7" };
+const MAJOR_DEGREES: Record<number, Degree> = {
+  0: "R",
+  2: "2",
+  4: "3",
+  5: "4",
+  7: "5",
+  9: "6",
+  11: "7",
+};
+const MINOR_DEGREES: Record<number, Degree> = {
+  0: "R",
+  2: "2",
+  3: "b3",
+  5: "4",
+  7: "5",
+  8: "b6",
+  10: "b7",
+};
 const MAJOR_CHORD = new Set([0, 4, 7]);
 const MINOR_CHORD = new Set([0, 3, 7]);
 
@@ -475,7 +529,10 @@ export type NeckScaleNote = {
 
 /** Every scale tone across the 24-fret neck, flagged as chord tone (landing) or
  *  passing tone — the data behind the Phrasing-Trick diagram. */
-export function scaleNeckNotes(tonicPc: number, mode: ConceptMode): NeckScaleNote[] {
+export function scaleNeckNotes(
+  tonicPc: number,
+  mode: ConceptMode,
+): NeckScaleNote[] {
   const degrees = mode === "major" ? MAJOR_DEGREES : MINOR_DEGREES;
   const chord = mode === "major" ? MAJOR_CHORD : MINOR_CHORD;
   const notes: NeckScaleNote[] = [];
