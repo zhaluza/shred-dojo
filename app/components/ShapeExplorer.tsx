@@ -21,6 +21,7 @@ import {
   FRET_DOUBLE,
   FRET_INLAYS,
   HARMONIC_MINOR_CFG,
+  OPEN,
   ROOT_FRET,
   SCALES,
   SNAME,
@@ -49,7 +50,7 @@ const MODE_NAMES: Record<ScaleMode, string[]> = {
 const DEGREE_ORDER: Degree[] = ["R", "2", "b3", "3", "4", "b5", "5", "b6", "6", "b7", "7"];
 
 type ExplorerSystem = "3nps" | "caged" | "penta";
-type ViewMode = "focus" | "overview" | "pair";
+type ViewMode = "focus" | "overview" | "pair" | "neck";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -638,6 +639,41 @@ export function ShapeExplorer() {
   // Penta system always shows penta filter
   const effectiveFilter: NoteFilter = system === "penta" ? "penta" : noteFilter;
 
+  // Whole-neck view — every scale degree across frets 0–24, filtered like the shape views.
+  const fullNeckNotes: FullNeckNote[] = useMemo(() => {
+    const degrees = cfg.scale.filter((deg) => {
+      if (effectiveFilter === "all") return true;
+      if (effectiveFilter === "penta") return deg === "R" || cfg.penta.has(deg);
+      if (effectiveFilter === "chord") return cfg.chordTones.has(deg);
+      return true;
+    });
+    if (
+      bluesMode &&
+      scaleMode === "minor" &&
+      (effectiveFilter === "all" || effectiveFilter === "penta")
+    ) {
+      degrees.push("b5");
+    }
+
+    const rootPc = selectedKey.fret; // relative pitch class of the root on low E
+    const notes: FullNeckNote[] = [];
+    for (const deg of degrees) {
+      const target = (rootPc + cfg.semi[deg]) % 12;
+      SNAME.forEach((name, si) => {
+        for (let f = 0; f <= 24; f++) {
+          if ((OPEN[si] + f) % 12 !== target) continue;
+          notes.push({
+            string: name,
+            absoluteFret: f,
+            deg,
+            penta: deg === "b5" ? true : cfg.penta.has(deg),
+          });
+        }
+      });
+    }
+    return notes;
+  }, [cfg, effectiveFilter, bluesMode, scaleMode, selectedKey.fret]);
+
   // Merged fretboard for Pair view
   const combined = useMemo(
     () => buildCombinedStrings(shape, shapeB, displayStartFret, displayStartFretB),
@@ -927,6 +963,13 @@ export function ShapeExplorer() {
                 onClick={() => setViewMode("overview")}
                 small
               />
+              <CtrlButton
+                label="Neck"
+                active={viewMode === "neck"}
+                onClick={() => setViewMode("neck")}
+                small
+                title="Whole neck — the full scale across frets 0–24"
+              />
             </div>
           </div>
 
@@ -987,6 +1030,69 @@ export function ShapeExplorer() {
               setViewMode("focus");
             }}
           />
+        ) : viewMode === "neck" ? (
+          <>
+            <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
+              <p className="text-[0.46rem] tracking-[0.18em] uppercase text-[var(--muted)]">
+                Whole neck —{" "}
+                <span style={{ color: "var(--text)" }}>
+                  {selectedKey.name} {scaleMode === "minor" ? "Minor" : "Major"}
+                </span>{" "}
+                ·{" "}
+                {effectiveFilter === "all"
+                  ? "All notes"
+                  : effectiveFilter === "penta"
+                    ? "Pentatonic"
+                    : "Chord tones"}
+              </p>
+            </div>
+
+            {/* Legend */}
+            <div className="flex flex-wrap gap-4 mb-4">
+              <div className="flex items-center gap-[0.4rem] text-[0.5rem] text-[var(--muted)] tracking-[0.08em] uppercase">
+                <div
+                  className="w-[13px] h-[13px] rounded-full shrink-0"
+                  style={{ backgroundColor: "var(--root-col)" }}
+                />
+                Root
+              </div>
+              <div className="flex items-center gap-[0.4rem] text-[0.5rem] text-[var(--muted)] tracking-[0.08em] uppercase">
+                <div
+                  className="w-[13px] h-[13px] rounded-full shrink-0"
+                  style={{ backgroundColor: "var(--text)" }}
+                />
+                Pentatonic
+              </div>
+              {bluesMode && (
+                <div className="flex items-center gap-[0.4rem] text-[0.5rem] text-[var(--muted)] tracking-[0.08em] uppercase">
+                  <div
+                    className="w-[13px] h-[13px] rounded-full shrink-0"
+                    style={{ backgroundColor: "var(--blues-col)" }}
+                  />
+                  Blue note (b5)
+                </div>
+              )}
+              {effectiveFilter === "all" && (
+                <div className="flex items-center gap-[0.4rem] text-[0.5rem] text-[var(--muted)] tracking-[0.08em] uppercase">
+                  <div
+                    className="w-[13px] h-[13px] rounded-full shrink-0"
+                    style={{ border: "1.5px solid var(--text)" }}
+                  />
+                  {cfg.diaLabel}
+                </div>
+              )}
+            </div>
+
+            {/* Whole-neck fretboard */}
+            <div
+              className="border border-[var(--border)] p-5 mb-7"
+              style={{ backgroundColor: "var(--surface)" }}
+            >
+              <FullNeckFretboard
+                layers={[{ notes: fullNeckNotes, isMain: true }]}
+              />
+            </div>
+          </>
         ) : viewMode === "pair" ? (
           <>
             {/* Shape A + B selectors */}
