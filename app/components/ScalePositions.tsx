@@ -1216,7 +1216,7 @@ export function ScalePositions() {
             <span style={{ color: "var(--accent)" }}>{cfg.title}</span>
           </>
         }
-        subtitle="Diatonic scale shapes across three systems: 3nps, CAGED, and symmetric."
+        subtitle="Whole-neck reference: every position across 3nps, CAGED, and symmetric systems — paired or merged into one view."
       />
 
       {/* Scale control row */}

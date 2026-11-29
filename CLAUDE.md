@@ -16,7 +16,8 @@ app/
   components/    # Shared components; co-locate .types.ts, .utils.ts, .theme.ts siblings
     CtrlButton.tsx  # Shared button — import this, never define local CtrlBtn/Chip
     theme.ts        # LIGHT_THEME / DARK_THEME token objects
-    Nav.tsx         # Persistent top nav
+    Nav.tsx         # Persistent top nav (renders from navigation.ts)
+    navigation.ts   # Single source of truth for the site IA (catalog + groups) — used by Nav + home
     FullNeckFretboard.tsx  # Shared full-neck (frets 0-24) renderer
   routes/        # File-based routes (registered explicitly in routes.ts)
   root.tsx       # Root layout, global error boundary, MetronomeWidget
@@ -132,7 +133,7 @@ Built-in fretboard/quiz pages. Each has a `routes/<name>.tsx` wrapper + a `compo
 | `/staff-notes` | Treble-clef note-reading quiz. |
 | `/chord-tones` | Quiz identifying the degree of a highlighted note in a scale shape. |
 
-**Nav** (`Nav.tsx`) — 5 category groups, by mode of use: three reference families — **Scales** (Shape Explorer, Systems, Scale Builder), **Pentatonic** (Triads, Colors, Intervals), **Harmony** (Chords, Math Chords, Arpeggios, Circle of Fifths) — plus **Train** (Morning Coffee, Pentatonic, CAGED Immersion, Writing Ideas, Metronome, Practice Log) and **Drills** (Note Recognition, Staff Notes, Chord Tones). Train = metered/guided practice + record; Drills = active-recall quizzes. The same grouping is mirrored in `home.tsx` `TOOL_CATEGORIES` (home lists every tool). Props: `isDark`, `toggleDark`.
+**Nav** (`Nav.tsx`) — renders from the shared catalog in `navigation.ts` (`NAV_CATALOG` + `PRIMARY_GROUPS` / `OTHER_GROUPS`; the home index renders the same data, so the two never drift). Fretboard-first tools stay visible inline in **four primary groups**: **Scales** (Shape Explorer, Systems), **Pentatonic** (Triads, Colors, Intervals), **Harmony** (Chords, Arpeggios), and **Drills** (Note Recognition, Chord Tones — active-recall quizzes). Everything that isn't fretboard-first is demoted behind an **Other ▾** mega-menu (desktop; an "Other" section in the mobile drawer), still grouped by category: **Notation** (Scale Builder, Staff Notes), **Theory** (Circle of Fifths, Math Chords), and **Practice & Routines** (Morning Coffee, Pentatonic Practice, CAGED Immersion, Writing Ideas, Metronome, Practice Log). Each catalog entry carries both a short nav `label` and the home `title`/`body`, so to add a tool you add one entry (`tier: "primary" | "other"`) — Nav and home update together. The mega-menu closes on outside-click, Escape, and route change. Props: `isDark`, `toggleDark`.
 
 **Quiz UX (shared pattern)** — Note Recognition / Staff Notes / Chord Tones: correct → green flash, auto-advance ~550ms; wrong → red flash ~650ms, stay on same question. **Wrong answers are never revealed — active recall only.** High scores persisted under per-config localStorage keys.
 

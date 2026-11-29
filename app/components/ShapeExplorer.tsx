@@ -791,6 +791,7 @@ export function ShapeExplorer() {
                       : String(system).toUpperCase(),
             },
           ]}
+          subtitle="Drill one shape at a time, pair two, or scan the overview grid — includes pentatonic boxes."
         />
 
         <div className="flex flex-wrap gap-x-7 gap-y-4 mb-7">

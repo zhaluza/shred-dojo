@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import type { Route } from "./+types/home";
 import { LIGHT_THEME, DARK_THEME } from "~/components/theme";
 import { Nav } from "~/components/Nav";
+import { PRIMARY_GROUPS, OTHER_GROUPS, type NavGroup } from "~/components/navigation";
 import { useDarkMode } from "~/components/useDarkMode";
 
 const DESCRIPTION =
@@ -31,69 +32,80 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 // ---------------------------------------------------------------------------
-// Information architecture — mirrors Nav (Scales / Pentatonic / Harmony /
-// Train / Drills). Each tool is a callout on the drawing.
+// Information architecture — driven by the shared catalog in
+// `components/navigation.ts` (the same source the Nav renders). Fretboard-first
+// tools come first; everything else is demoted into an "Other" section below.
 // ---------------------------------------------------------------------------
-
-type Tool = { to: string; title: string; body: string; featured?: true };
-type Category = { label: string; tag: string; tools: Tool[] };
-
-const TOOL_CATEGORIES: Category[] = [
-  {
-    label: "Scales",
-    tag: "Reference",
-    tools: [
-      { to: "/shape-explorer", title: "Shape Explorer", body: "Focus on one shape or see them all in an overview grid. Pick a key and system — fret numbers reflect the real neck." },
-      { to: "/scale-positions", title: "Systems", body: "The whole neck at once: all 7 positions across 3nps, CAGED, and symmetric systems, paired or merged into one view. 3nps has a closed-position variant." },
-      { to: "/scale-builder", title: "Scale Builder", body: "Five scale formulas in any key — names or notation, with reference and exercise modes." },
-    ],
-  },
-  {
-    label: "Pentatonic",
-    tag: "Reference",
-    tools: [
-      { to: "/pentatonic-triads", title: "Pentatonic Triads", body: "Triad intervals (root, 3rd, 5th) mapped across all 5 boxes — see how they connect over position boundaries." },
-      { to: "/pentatonic-colors", title: "Pentatonic Colors", body: "Box 1 of the minor or major pentatonic, layered with color notes from Aeolian, Dorian, Phrygian, Lydian, and more." },
-      { to: "/interval-shapes", title: "Interval Shapes", body: "The recurring two-string shapes inside every pentatonic position. Diagram and flashcard modes, major and minor." },
-    ],
-  },
-  {
-    label: "Harmony",
-    tag: "Reference",
-    tools: [
-      { to: "/chord-voicings", title: "Chord Voicings", body: "All 5 CAGED shapes for major, minor, and seventh chords — root, 3rd, 5th, and 7th color-coded across every voicing." },
-      { to: "/math-chords", title: "Math Chords", body: "An extended-voicing lab for math rock: movable maj7, m7, dom7, m7♭5 and nine-chords in any key, plus a progression builder you can hear." },
-      { to: "/arpeggio-maps", title: "Arpeggio Maps", body: "Chord-tone positions for the 5 CAGED shapes — exactly where root, 3rd, 5th, and 7th land for each arpeggio." },
-      { to: "/circle-of-fifths", title: "Circle of Fifths", body: "An interactive circle with diatonic chords for any key you land on." },
-    ],
-  },
-  {
-    label: "Train",
-    tag: "Metered practice",
-    tools: [
-      { to: "/morning-coffee", title: "Morning Coffee", body: "Your daily routine: major scales, triads, pentatonics, and broken intervals across all 12 keys. Based on Alex Rockwell's method. Do it every day.", featured: true },
-      { to: "/pentatonic-practice", title: "Pentatonic Practice", body: "A six-step routine for total pentatonic command — memorize, place, transpose, connect, then improvise. With metronome, timer, and key drone." },
-      { to: "/caged-immersion", title: "CAGED Immersion", body: "Guthrie Trapp's CAGED / 1-4-5 method in two modules: the core concepts and seven transposable exercises. Pick a key, turn on the drone, and play." },
-      { to: "/writing-scales", title: "Writing with Scales", body: "An interactive lesson on writing with scales: see the neck as octave chunks, find any root, target chord tones, and bend major into Lydian. Pick a key — every diagram follows it." },
-      { to: "/metronome", title: "Metronome", body: "A standalone practice station: a big beat-dial metronome with tap tempo, a tempo trainer that ramps for you, a timer, and a key drone." },
-      { to: "/practice-log", title: "Practice Log", body: "A running history of your practice, filled in automatically as the timer runs. Time per day, per tool, per section." },
-    ],
-  },
-  {
-    label: "Drills",
-    tag: "Active recall",
-    tools: [
-      { to: "/note-recognition", title: "Note Recognition", body: "Name the highlighted fretboard note. Build instant recall across any string, fret range, and note type." },
-      { to: "/staff-notes", title: "Staff Notes", body: "Read treble-clef notes on the staff, from C4 to B5 across naturals and accidentals." },
-      { to: "/chord-tones", title: "Chord Tones", body: "Name the degree of each highlighted note in a scale shape — pentatonic boxes, blues, and diatonic positions." },
-    ],
-  },
-];
 
 const COMING_SOON_TOOLS = [
   { title: "Fretboard Fluency", body: "A structured course for internalizing the neck from the ground up — notes, intervals, and positions as one connected map." },
-  { title: "Ear Training", body: "Interval recognition and melodic dictation, calibrated to your current level." },
 ];
+
+// A single catalog category: header callout + collapsed-border card grid.
+function ToolGroup({ group }: { group: NavGroup }) {
+  return (
+    <div>
+      {/* Category callout */}
+      <div className="flex items-center gap-3 mb-3">
+        <span className="inline-block w-2.5 h-px shrink-0" style={{ backgroundColor: "var(--accent)" }} aria-hidden="true" />
+        <span className="font-display text-[0.7rem] font-semibold tracking-[0.18em] uppercase shrink-0">
+          {group.label}
+        </span>
+        <span className="font-mono text-[0.5rem] tracking-[0.16em] uppercase shrink-0" style={{ color: "var(--muted)" }}>
+          {group.tag}
+        </span>
+        <div className="flex-1 h-px bg-[var(--border)]" />
+      </div>
+
+      {/* Callout cards — collapsed-border grid, featured spans full width */}
+      <div className="grid grid-cols-2 max-[600px]:grid-cols-1">
+        {group.entries.map((tool) => {
+          const isFeatured = !!tool.featured;
+          const base =
+            "-mt-px -ml-px p-6 max-[700px]:p-5 border border-[var(--border)] flex flex-col relative " +
+            (isFeatured ? "col-span-2 max-[600px]:col-span-1 " : "");
+
+          const Head = (
+            <div className="flex items-start justify-between mb-5">
+              <span
+                className="font-mono text-[0.5rem] tracking-[0.16em] uppercase"
+                style={{ color: "var(--accent)" }}
+              >
+                {isFeatured ? "Daily" : "Open"}
+              </span>
+              <span className="text-[0.9rem] leading-none text-[var(--faint)] group-hover:text-[var(--accent)] group-hover:translate-x-1 transition-all duration-200">
+                →
+              </span>
+            </div>
+          );
+          const Title = (
+            <h2 className={["font-display tracking-[0.05em] uppercase leading-tight mb-2", isFeatured ? "text-[1.15rem]" : "text-[1.02rem]"].join(" ")}>
+              {tool.title}
+            </h2>
+          );
+          const Body = <p className="text-[0.67rem] leading-[1.7] text-[var(--muted)]">{tool.body}</p>;
+
+          return (
+            <Link
+              key={tool.to}
+              to={tool.to}
+              className={[
+                base,
+                "group no-underline text-[var(--text)] z-[1] hover:z-[2]",
+                "hover:bg-[var(--surface)] hover:border-[var(--accent)]",
+                isFeatured ? "shadow-[inset_3px_0_0_0_var(--accent)]" : "hover:shadow-[inset_3px_0_0_0_var(--accent)]",
+                "transition-all duration-150",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg)]",
+              ].join(" ")}
+            >
+              {Head}{Title}{Body}
+            </Link>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 // ---------------------------------------------------------------------------
 // Neck blueprint — the signature. A measured drawing of the neck with
@@ -301,67 +313,24 @@ function HomePage({
 
       {/* ── Tool index ── */}
       <section className="max-w-[1080px] mx-auto w-full px-5 md:px-8 pt-14 pb-4 flex flex-col gap-9">
-        {TOOL_CATEGORIES.map((cat) => (
-          <div key={cat.label}>
-            {/* Category callout */}
-            <div className="flex items-center gap-3 mb-3">
-              <span className="inline-block w-2.5 h-px shrink-0" style={{ backgroundColor: "var(--accent)" }} aria-hidden="true" />
-              <span className="font-display text-[0.7rem] font-semibold tracking-[0.18em] uppercase shrink-0">
-                {cat.label}
-              </span>
-              <span className="font-mono text-[0.5rem] tracking-[0.16em] uppercase shrink-0" style={{ color: "var(--muted)" }}>
-                {cat.tag}
-              </span>
-              <div className="flex-1 h-px bg-[var(--border)]" />
-            </div>
+        {PRIMARY_GROUPS.map((group) => (
+          <ToolGroup key={group.label} group={group} />
+        ))}
 
-            {/* Callout cards — collapsed-border grid, featured spans full width */}
-            <div className="grid grid-cols-2 max-[600px]:grid-cols-1">
-              {cat.tools.map((tool) => {
-                const isFeatured = !!tool.featured;
-                const base =
-                  "-mt-px -ml-px p-6 max-[700px]:p-5 border border-[var(--border)] flex flex-col relative " +
-                  (isFeatured ? "col-span-2 max-[600px]:col-span-1 " : "");
+        {/* Demoted "Other" section — everything that isn't fretboard-first */}
+        <div className="flex items-center gap-3 mt-2">
+          <span className="inline-block w-2.5 h-px shrink-0" style={{ backgroundColor: "var(--accent)" }} aria-hidden="true" />
+          <span className="font-display text-[0.8rem] font-semibold tracking-[0.2em] uppercase shrink-0">
+            Other
+          </span>
+          <span className="font-mono text-[0.5rem] tracking-[0.16em] uppercase shrink-0" style={{ color: "var(--muted)" }}>
+            Beyond the fretboard
+          </span>
+          <div className="flex-1 h-px bg-[var(--border)]" />
+        </div>
 
-                const Head = (
-                  <div className="flex items-start justify-between mb-5">
-                    <span
-                      className="font-mono text-[0.5rem] tracking-[0.16em] uppercase"
-                      style={{ color: "var(--accent)" }}
-                    >
-                      {isFeatured ? "Daily" : "Open"}
-                    </span>
-                    <span className="text-[0.9rem] leading-none text-[var(--faint)] group-hover:text-[var(--accent)] group-hover:translate-x-1 transition-all duration-200">
-                      →
-                    </span>
-                  </div>
-                );
-                const Title = (
-                  <h2 className={["font-display tracking-[0.05em] uppercase leading-tight mb-2", isFeatured ? "text-[1.15rem]" : "text-[1.02rem]"].join(" ")}>
-                    {tool.title}
-                  </h2>
-                );
-                const Body = <p className="text-[0.67rem] leading-[1.7] text-[var(--muted)]">{tool.body}</p>;
-
-                return (
-                  <Link
-                    key={tool.to}
-                    to={tool.to}
-                    className={[
-                      base,
-                      "group no-underline text-[var(--text)] z-[1] hover:z-[2]",
-                      "hover:bg-[var(--surface)] hover:border-[var(--accent)]",
-                      isFeatured ? "shadow-[inset_3px_0_0_0_var(--accent)]" : "hover:shadow-[inset_3px_0_0_0_var(--accent)]",
-                      "transition-all duration-150",
-                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg)]",
-                    ].join(" ")}
-                  >
-                    {Head}{Title}{Body}
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
+        {OTHER_GROUPS.map((group) => (
+          <ToolGroup key={group.label} group={group} />
         ))}
       </section>
 

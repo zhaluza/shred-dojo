@@ -1,59 +1,16 @@
-import { Fragment, useState, useEffect } from "react";
+import { Fragment, useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "react-router";
 import { PickIcon } from "./Logo";
+import {
+  PRIMARY_GROUPS,
+  OTHER_GROUPS,
+  type NavGroup,
+} from "./navigation";
 
-type NavLink = { to: string; label: string };
-type NavGroup = { label: string; links: NavLink[] };
-
-// Grouped by mode of use: three reference families (Scales / Pentatonic /
-// Harmony), then Train (metered, guided practice + your record) and Drills
-// (active-recall quizzes).
-const NAV_GROUPS: NavGroup[] = [
-  {
-    label: "Scales",
-    links: [
-      { to: "/shape-explorer", label: "Shape Explorer" },
-      { to: "/scale-positions", label: "Systems" },
-      { to: "/scale-builder", label: "Scale Builder" },
-    ],
-  },
-  {
-    label: "Pentatonic",
-    links: [
-      { to: "/pentatonic-triads", label: "Pentatonic Triads" },
-      { to: "/pentatonic-colors", label: "Colors" },
-      { to: "/interval-shapes", label: "Intervals" },
-    ],
-  },
-  {
-    label: "Harmony",
-    links: [
-      { to: "/chord-voicings", label: "Chords" },
-      { to: "/math-chords", label: "Math Chords" },
-      { to: "/arpeggio-maps", label: "Arpeggios" },
-      { to: "/circle-of-fifths", label: "Circle of Fifths" },
-    ],
-  },
-  {
-    label: "Train",
-    links: [
-      { to: "/morning-coffee", label: "Morning Coffee" },
-      { to: "/pentatonic-practice", label: "Pentatonic" },
-      { to: "/caged-immersion", label: "CAGED Immersion" },
-      { to: "/writing-scales", label: "Writing Ideas" },
-      { to: "/metronome", label: "Metronome" },
-      { to: "/practice-log", label: "Practice Log" },
-    ],
-  },
-  {
-    label: "Drills",
-    links: [
-      { to: "/note-recognition", label: "Note Recognition" },
-      { to: "/staff-notes", label: "Staff Notes" },
-      { to: "/chord-tones", label: "Chord Tones" },
-    ],
-  },
-];
+const linkBase =
+  "font-display text-[0.7rem] md:text-[0.75rem] tracking-[0.09em] uppercase no-underline transition-colors whitespace-nowrap";
+const linkFocus =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg)]";
 
 export function Nav({
   isDark,
@@ -64,10 +21,14 @@ export function Nav({
 }) {
   const { pathname } = useLocation();
   const [isOpen, setIsOpen] = useState(false);
+  const [otherOpen, setOtherOpen] = useState(false);
+  const otherBtnRef = useRef<HTMLButtonElement>(null);
+  const otherPanelRef = useRef<HTMLDivElement>(null);
 
-  // Close drawer on route change
+  // Close drawer + Other menu on route change
   useEffect(() => {
     setIsOpen(false);
+    setOtherOpen(false);
   }, [pathname]);
 
   // Lock body scroll when drawer is open
@@ -76,8 +37,64 @@ export function Nav({
     return () => { document.body.style.overflow = ""; };
   }, [isOpen]);
 
+  // Dismiss the Other mega-menu on outside click or Escape
+  useEffect(() => {
+    if (!otherOpen) return;
+    function onPointerDown(e: MouseEvent) {
+      const t = e.target as Node;
+      if (
+        !otherBtnRef.current?.contains(t) &&
+        !otherPanelRef.current?.contains(t)
+      ) {
+        setOtherOpen(false);
+      }
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOtherOpen(false);
+    }
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [otherOpen]);
+
   function isActive(to: string): boolean {
     return pathname === to;
+  }
+
+  function drawerGroup(group: NavGroup) {
+    return (
+      <div key={group.label} className="py-2" style={{ borderBottom: "1px solid var(--border)" }}>
+        <span
+          className="block px-5 pb-2 text-[0.5rem] tracking-[0.2em] uppercase"
+          style={{ color: "var(--muted)" }}
+        >
+          {group.label}
+        </span>
+        {group.entries.map(({ to, label }) => {
+          const active = isActive(to);
+          return (
+            <Link
+              key={to}
+              to={to}
+              onClick={() => setIsOpen(false)}
+              className={[
+                "flex items-center px-5 min-h-[48px] font-display text-[0.82rem] tracking-[0.07em] uppercase no-underline transition-colors",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg)]",
+                active
+                  ? "text-[var(--accent)]"
+                  : "text-[var(--text)] hover:text-[var(--accent)]",
+              ].join(" ")}
+              style={active ? { borderLeft: "3px solid var(--accent)" } : { borderLeft: "3px solid transparent" }}
+            >
+              {label}
+            </Link>
+          );
+        })}
+      </div>
+    );
   }
 
   return (
@@ -106,7 +123,7 @@ export function Nav({
 
         {/* Desktop nav groups — hidden below 700px */}
         <nav className="hidden min-[700px]:flex items-end gap-5 md:gap-7 [@media(max-height:500px)]:gap-3 flex-wrap" aria-label="Main navigation">
-          {NAV_GROUPS.map((group, gi) => (
+          {PRIMARY_GROUPS.map((group, gi) => (
             <Fragment key={group.label}>
               {gi > 0 && (
                 <div
@@ -122,14 +139,14 @@ export function Nav({
                   {group.label}
                 </span>
                 <div className="flex items-center gap-3 md:gap-4">
-                  {group.links.map(({ to, label }) => {
+                  {group.entries.map(({ to, label }) => {
                     return (
                       <Link
                         key={to}
                         to={to}
                         className={[
-                          "font-display text-[0.7rem] md:text-[0.75rem] tracking-[0.09em] uppercase no-underline transition-colors whitespace-nowrap",
-                          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg)]",
+                          linkBase,
+                          linkFocus,
                           isActive(to)
                             ? "text-[var(--accent)] border-b-2 border-[var(--accent)] pb-px"
                             : "text-[var(--muted)] hover:text-[var(--text)]",
@@ -143,6 +160,40 @@ export function Nav({
               </div>
             </Fragment>
           ))}
+
+          {/* Divider + Other menu trigger */}
+          <div
+            className="w-px self-stretch mb-[3px]"
+            style={{ backgroundColor: "var(--border)" }}
+          />
+          <div className="flex flex-col gap-[6px]">
+            <span
+              className="text-[0.52rem] md:text-[0.58rem] tracking-[0.18em] uppercase leading-none [@media(max-height:500px)]:hidden"
+              style={{ color: "var(--muted)" }}
+            >
+              More
+            </span>
+            <button
+              ref={otherBtnRef}
+              type="button"
+              onClick={() => setOtherOpen((o) => !o)}
+              aria-haspopup="true"
+              aria-expanded={otherOpen}
+              className={[
+                linkBase,
+                linkFocus,
+                "flex items-center gap-1 bg-transparent border-none cursor-pointer p-0",
+                otherOpen
+                  ? "text-[var(--accent)]"
+                  : "text-[var(--muted)] hover:text-[var(--text)]",
+              ].join(" ")}
+            >
+              Other
+              <span aria-hidden="true" className="text-[0.6em] leading-none">
+                ▾
+              </span>
+            </button>
+          </div>
         </nav>
       </div>
 
@@ -165,6 +216,46 @@ export function Nav({
           <span className="text-[1.2rem] leading-none">☰</span>
         </button>
       </div>
+
+      {/* ── Other mega-menu (desktop) ── */}
+      {otherOpen && (
+        <div
+          ref={otherPanelRef}
+          className="hidden min-[700px]:grid absolute right-5 md:right-8 top-full z-[120] grid-cols-3 gap-x-8 gap-y-3 p-5 w-[min(660px,calc(100vw-2rem))]"
+          style={{
+            backgroundColor: "var(--surface)",
+            border: "1px solid var(--border)",
+            borderTop: "3px solid var(--accent)",
+            boxShadow: "0 18px 40px -20px rgba(0,0,0,0.5)",
+          }}
+        >
+          {OTHER_GROUPS.map((group) => (
+            <div key={group.label} className="flex flex-col gap-2">
+              <span
+                className="font-mono text-[0.52rem] tracking-[0.2em] uppercase pb-1"
+                style={{ color: "var(--muted)" }}
+              >
+                {group.label}
+              </span>
+              {group.entries.map(({ to, label }) => (
+                <Link
+                  key={to}
+                  to={to}
+                  className={[
+                    linkBase,
+                    linkFocus,
+                    isActive(to)
+                      ? "text-[var(--accent)]"
+                      : "text-[var(--text)] hover:text-[var(--accent)]",
+                  ].join(" ")}
+                >
+                  {label}
+                </Link>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* ── Mobile drawer ── */}
       {isOpen && (
@@ -211,36 +302,16 @@ export function Nav({
 
             {/* Nav groups */}
             <nav className="flex-1 py-2" aria-label="Mobile navigation">
-              {NAV_GROUPS.map((group) => (
-                <div key={group.label} className="py-2" style={{ borderBottom: "1px solid var(--border)" }}>
-                  <span
-                    className="block px-5 pb-2 text-[0.5rem] tracking-[0.2em] uppercase"
-                    style={{ color: "var(--muted)" }}
-                  >
-                    {group.label}
-                  </span>
-                  {group.links.map(({ to, label }) => {
-                    const active = isActive(to);
-                    return (
-                      <Link
-                        key={to}
-                        to={to}
-                        onClick={() => setIsOpen(false)}
-                        className={[
-                          "flex items-center px-5 min-h-[48px] font-display text-[0.82rem] tracking-[0.07em] uppercase no-underline transition-colors",
-                          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg)]",
-                          active
-                            ? "text-[var(--accent)]"
-                            : "text-[var(--text)] hover:text-[var(--accent)]",
-                        ].join(" ")}
-                        style={active ? { borderLeft: "3px solid var(--accent)" } : { borderLeft: "3px solid transparent" }}
-                      >
-                        {label}
-                      </Link>
-                    );
-                  })}
-                </div>
-              ))}
+              {PRIMARY_GROUPS.map((group) => drawerGroup(group))}
+              <div className="py-2" style={{ borderBottom: "1px solid var(--border)" }}>
+                <span
+                  className="block px-5 pb-2 text-[0.5rem] tracking-[0.2em] uppercase"
+                  style={{ color: "var(--accent)" }}
+                >
+                  Other
+                </span>
+              </div>
+              {OTHER_GROUPS.map((group) => drawerGroup(group))}
             </nav>
 
             {/* Drawer footer — dark mode toggle */}

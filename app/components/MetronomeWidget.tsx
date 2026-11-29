@@ -6,6 +6,7 @@ import {
   MET_MIN_BPM,
   MET_MAX_BPM,
   DRUM_KITS,
+  TIME_SIGS,
 } from "./practiceStation";
 import { fmtClock } from "./Timer";
 
@@ -89,7 +90,7 @@ function IconShuffle() {
 
 export function MetronomeWidget() {
   const { met, timer } = usePracticeStation();
-  const { bpm, setBpm, subdivision, setSubdivision, shuffle, setShuffle, isPlaying, toggle, currentSlot, handleTap, timeSig, grouping, drumMode, setDrumMode, drumKitId, setDrumKit, volume, setVolume } = met;
+  const { bpm, setBpm, subdivision, setSubdivision, shuffle, setShuffle, isPlaying, toggle, currentSlot, handleTap, timeSig, setTimeSig, grouping, drumMode, setDrumMode, drumKitId, setDrumKit, volume, setVolume } = met;
 
   const [mounted, setMounted] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -418,6 +419,52 @@ export function MetronomeWidget() {
                 />
               );
             })}
+          </div>
+
+          {/* Time signature */}
+          <div style={{ padding: "0 12px 10px" }}>
+            <div style={{
+              fontFamily: "'IBM Plex Mono', monospace",
+              fontSize: "0.44rem",
+              letterSpacing: "0.14em",
+              textTransform: "uppercase",
+              color: C.muted,
+              marginBottom: 5,
+            }}>
+              Meter
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 3 }}>
+              {TIME_SIGS.map((t) => {
+                const active = timeSig === t.id;
+                const hk = `sig-${t.id}`;
+                const isHov = hoveredEl === hk;
+                return (
+                  <button
+                    key={t.id}
+                    onClick={() => setTimeSig(t.id)}
+                    onMouseEnter={() => setHoveredEl(hk)}
+                    onMouseLeave={() => setHoveredEl(null)}
+                    title={`Time signature ${t.id}`}
+                    aria-label={`Time signature ${t.id}`}
+                    aria-pressed={active}
+                    style={{
+                      ...btnBase,
+                      fontSize: "0.6rem",
+                      letterSpacing: "0.02em",
+                      fontVariantNumeric: "tabular-nums",
+                      padding: isMobile ? "8px 0" : "5px 0",
+                      background: active ? C.text : "transparent",
+                      border: `1px solid ${active ? C.text : isHov ? C.text : C.border}`,
+                      color: active ? C.bg : C.text,
+                      minHeight: isMobile ? 40 : undefined,
+                      transition: "background 80ms, color 80ms, border-color 80ms",
+                    }}
+                  >
+                    {t.id}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* BPM display */}
