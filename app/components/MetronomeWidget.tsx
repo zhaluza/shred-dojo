@@ -98,8 +98,6 @@ export function MetronomeWidget() {
   const [pulse, setPulse] = useState(false);
   const [editingBpm, setEditingBpm] = useState(false);
   const [bpmInputVal, setBpmInputVal] = useState("");
-  const [editingTimerLen, setEditingTimerLen] = useState(false);
-  const [timerLenInputVal, setTimerLenInputVal] = useState("");
   const [droneKey, setDroneKey] = useState<number | null>(null);
   const [hoveredEl, setHoveredEl] = useState<string | null>(null);
   const [windowWidth, setWindowWidth] = useState(
@@ -114,7 +112,6 @@ export function MetronomeWidget() {
   const dragStartRef = useRef<{ y: number; bpm: number } | null>(null);
   const dragMovedRef = useRef(false);
   const bpmInputElRef = useRef<HTMLInputElement>(null);
-  const timerLenInputElRef = useRef<HTMLInputElement>(null);
 
   // Independent quick-drone (its own AudioContext — separate from the metronome).
   const droneCtxRef = useRef<AudioContext | null>(null);
@@ -145,14 +142,6 @@ export function MetronomeWidget() {
       bpmInputElRef.current.select();
     }
   }, [editingBpm]);
-
-  // Auto-focus timer-length input when entering edit mode.
-  useEffect(() => {
-    if (editingTimerLen && timerLenInputElRef.current) {
-      timerLenInputElRef.current.focus();
-      timerLenInputElRef.current.select();
-    }
-  }, [editingTimerLen]);
 
   // Visual pulse on each beat (fires when the engine's slot lands on a beat).
   useEffect(() => {
@@ -234,14 +223,6 @@ export function MetronomeWidget() {
     }
     setEditingBpm(false);
   }, [bpmInputVal, setBpm]);
-
-  const commitTimerLenInput = useCallback(() => {
-    const val = parseInt(timerLenInputVal, 10);
-    if (!isNaN(val) && timerLenInputVal.trim() !== "") {
-      timer.applyCustom(String(Math.min(timer.maxMin, Math.max(1, val))));
-    }
-    setEditingTimerLen(false);
-  }, [timerLenInputVal, timer]);
 
   const handleWheel = useCallback((e: React.WheelEvent) => {
     e.preventDefault();
@@ -693,34 +674,47 @@ export function MetronomeWidget() {
             </span>
           </div>
 
-          {/* Fine adjustment */}
-          <div style={{ display: "flex", gap: 4, padding: "0 12px 10px" }}>
-            {([-5, -1, 1, 5] as const).map((d) => {
-              const hk = `adj${d}`;
-              const isHovered = hoveredEl === hk;
-              return (
-                <button
-                  key={d}
-                  onClick={() => setBpm(bpm + d)}
-                  onMouseEnter={() => setHoveredEl(hk)}
-                  onMouseLeave={() => setHoveredEl(null)}
-                  style={{
-                    ...btnBase,
-                    flex: 1,
-                    fontSize: "0.58rem",
-                    letterSpacing: "0.04em",
-                    padding: isMobile ? "8px 0" : "4px 0",
-                    background: "transparent",
-                    border: `1px solid ${isHovered ? C.text : C.border}`,
-                    color: C.text,
-                    minHeight: isMobile ? 40 : undefined,
-                    transition: "border-color 80ms",
-                  }}
-                >
-                  {d > 0 ? `+${d}` : d}
-                </button>
-              );
-            })}
+          {/* Tempo fine adjustment (BPM, not the timer) */}
+          <div style={{ padding: "0 12px 10px" }}>
+            <div style={{
+              fontFamily: "'IBM Plex Mono', monospace",
+              fontSize: "0.44rem",
+              letterSpacing: "0.14em",
+              textTransform: "uppercase",
+              color: C.muted,
+              marginBottom: 5,
+            }}>
+              Tempo
+            </div>
+            <div style={{ display: "flex", gap: 4 }}>
+              {([-5, -1, 1, 5] as const).map((d) => {
+                const hk = `adj${d}`;
+                const isHovered = hoveredEl === hk;
+                return (
+                  <button
+                    key={d}
+                    onClick={() => setBpm(bpm + d)}
+                    onMouseEnter={() => setHoveredEl(hk)}
+                    onMouseLeave={() => setHoveredEl(null)}
+                    aria-label={`${d > 0 ? "Increase" : "Decrease"} tempo by ${Math.abs(d)} BPM`}
+                    style={{
+                      ...btnBase,
+                      flex: 1,
+                      fontSize: "0.58rem",
+                      letterSpacing: "0.04em",
+                      padding: isMobile ? "8px 0" : "4px 0",
+                      background: "transparent",
+                      border: `1px solid ${isHovered ? C.text : C.border}`,
+                      color: C.text,
+                      minHeight: isMobile ? 40 : undefined,
+                      transition: "border-color 80ms",
+                    }}
+                  >
+                    {d > 0 ? `+${d}` : d}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Tap + Start/Stop */}
@@ -791,54 +785,85 @@ export function MetronomeWidget() {
                 }}>
                   {fmtClock(timer.remaining)}
                 </span>
-                {editingTimerLen ? (
-                  <span style={{ display: "flex", alignItems: "baseline", gap: 2 }}>
-                    <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: "0.62rem", color: C.muted }}>/</span>
-                    <input
-                      ref={timerLenInputElRef}
-                      type="text"
-                      inputMode="numeric"
-                      value={timerLenInputVal}
-                      onChange={(e) => setTimerLenInputVal(e.target.value)}
-                      onBlur={commitTimerLenInput}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") commitTimerLenInput();
-                        if (e.key === "Escape") setEditingTimerLen(false);
-                      }}
-                      style={{
-                        fontFamily: "'IBM Plex Mono', monospace",
-                        fontSize: "0.62rem",
-                        fontVariantNumeric: "tabular-nums",
-                        color: C.text,
-                        background: "transparent",
-                        border: "none",
-                        borderBottom: `1px solid ${C.accent}`,
-                        outline: "none",
-                        width: "2.2ch",
-                        textAlign: "center",
-                        padding: 0,
-                      }}
-                    />
-                    <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: "0.62rem", color: C.muted }}>min</span>
-                  </span>
-                ) : (
-                  <span
-                    onClick={() => {
-                      setTimerLenInputVal(String(Math.round(timer.target / 60)));
-                      setEditingTimerLen(true);
-                    }}
-                    title="Click to set session length (minutes)"
+                <span style={{
+                  fontFamily: "'IBM Plex Mono', monospace",
+                  fontSize: "0.62rem",
+                  fontVariantNumeric: "tabular-nums",
+                  color: C.muted,
+                }}>
+                  / {fmtClock(timer.target)}
+                </span>
+              </span>
+            </div>
+            <div style={{ display: "flex", gap: 3, marginBottom: 7 }}>
+              {timer.presets.map((m) => {
+                const on = timer.target === m * 60;
+                const hk = `preset-${m}`;
+                const isHovered = hoveredEl === hk;
+                return (
+                  <button
+                    key={m}
+                    onClick={() => timer.setPreset(m)}
+                    onMouseEnter={() => setHoveredEl(hk)}
+                    onMouseLeave={() => setHoveredEl(null)}
+                    aria-label={`Set timer to ${m} minutes`}
+                    aria-pressed={on}
                     style={{
-                      fontFamily: "'IBM Plex Mono', monospace",
-                      fontSize: "0.62rem",
+                      ...btnBase,
+                      flex: 1,
+                      fontSize: "0.56rem",
+                      letterSpacing: "0.02em",
                       fontVariantNumeric: "tabular-nums",
-                      color: C.muted,
-                      cursor: "pointer",
+                      padding: isMobile ? "8px 0" : "4px 0",
+                      background: on ? C.accent : "transparent",
+                      border: `1px solid ${on ? C.accent : isHovered ? C.text : C.border}`,
+                      color: on ? (isDark ? C.bg : "#fff") : C.text,
+                      minHeight: isMobile ? 36 : undefined,
+                      transition: "background 80ms, color 80ms, border-color 80ms",
                     }}
                   >
-                    / {fmtClock(timer.target)}
-                  </span>
-                )}
+                    {m}m
+                  </button>
+                );
+              })}
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 4, marginBottom: 7 }}>
+              <span style={{
+                fontFamily: "'IBM Plex Mono', monospace",
+                fontSize: "0.44rem",
+                letterSpacing: "0.14em",
+                textTransform: "uppercase",
+                color: C.muted,
+              }}>
+                Custom
+              </span>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={timer.customMin}
+                onChange={(e) => timer.applyCustom(e.target.value)}
+                placeholder="—"
+                aria-label="Custom timer length in minutes"
+                style={{
+                  fontFamily: "'IBM Plex Mono', monospace",
+                  fontSize: "0.62rem",
+                  fontVariantNumeric: "tabular-nums",
+                  color: C.text,
+                  background: "transparent",
+                  border: `1px solid ${timer.customMin !== "" && !timer.isPresetActive ? C.accent : C.border}`,
+                  outline: "none",
+                  width: "4.4ch",
+                  textAlign: "center",
+                  padding: "3px 4px",
+                  minHeight: isMobile ? 36 : undefined,
+                }}
+              />
+              <span style={{
+                fontFamily: "'IBM Plex Mono', monospace",
+                fontSize: "0.62rem",
+                color: C.muted,
+              }}>
+                min
               </span>
             </div>
             <div style={{ display: "flex", gap: 6 }}>
@@ -861,6 +886,7 @@ export function MetronomeWidget() {
               </button>
               <button
                 onClick={timer.addFive}
+                aria-label="Add five minutes to the timer"
                 style={{
                   ...btnBase,
                   flex: 1,
@@ -873,7 +899,7 @@ export function MetronomeWidget() {
                   minHeight: isMobile ? 40 : undefined,
                 }}
               >
-                +5
+                +5 min
               </button>
               {(!timer.pending && (timer.running || timer.remaining !== timer.target)) && (
                 <button
